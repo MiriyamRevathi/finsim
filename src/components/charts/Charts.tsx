@@ -455,3 +455,238 @@ export function DonutAllocationChart({
 export function MonteCarloFanChart({
   percentiles,
   samplePaths,
+  targetAmount,
+  showSamplePaths,
+  formatY,
+}: {
+  percentiles: MonteCarloYearPercentiles[];
+  samplePaths: number[][];
+  targetAmount: number;
+  showSamplePaths: boolean;
+  formatY: (val: number) => string;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container || percentiles.length < 2) return;
+
+    const width = Math.max(320, container.clientWidth);
+    const height = 320;
+    const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+
+    const padL = 78;
+    const padR = 20;
+    const padT = 18;
+    const padB = 32;
+    const innerW = width - padL - padR;
+    const innerH = height - padT - padB;
+
+    const maxP90 = Math.max(...percentiles.map((p) => p.p90), targetAmount * 1.05, 100);
+    const yMax = maxP90 * 1.08;
+    const years = percentiles.length - 1;
+
+    const xFor = (y: number) => padL + (y / Math.max(1, years)) * innerW;
+    const yFor = (val: number) => padT + innerH - (Math.min(yMax, Math.max(0, val)) / yMax) * innerH;
+
+    // Gridlines & Y labels
+    ctx.font = '11px "IBM Plex Mono", monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i <= 4; i++) {
+      const val = (yMax * i) / 4;
+      const y = yFor(val);
+      ctx.strokeStyle = '#EAE4F3';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(width - padR, y);
+      ctx.stroke();
+
+      ctx.fillStyle = '#81798F';
+      ctx.fillText(formatY(val), padL - 10, y);
+    }
+
+    // X-axis year ticks
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    const xStep = Math.max(1, Math.ceil(years / 6));
+    for (let y = 0; y <= years; y += xStep) {
+      ctx.fillStyle = '#81798F';
+      ctx.fillText(`Y${y}`, xFor(y), padT + innerH + 10);
+    }
+    if (years % xStep !== 0) {
+      ctx.fillText(`Y${years}`, xFor(years), padT + innerH + 10);
+    }
+
+    // Helper to fill percentile band
+    const fillBand = (
+      upper: (p: MonteCarloYearPercentiles) => number,
+      lower: (p: MonteCarloYearPercentiles) => number,
+      fillStyle: string
+    ) => {
+      ctx.beginPath();
+      percentiles.forEach((p, idx) => {
+        const x = xFor(idx);
+        const y = yFor(upper(p));
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      for (let idx = percentiles.length - 1; idx >= 0; idx--) {
+        ctx.lineTo(xFor(idx), yFor(lower(percentiles[idx])));
+      }
+      ctx.closePath();
+      ctx.fillStyle = fillStyle;
+      ctx.fill();
+    };
+
+    // P10 - P90 outer vibrant magenta-violet band
+    fillBand((p) => p.p90, (p) => p.p10, 'rgba(217, 70, 239, 0.16)');
+    // P25 - P75 inner electric violet band
+    fillBand((p) => p.p75, (p) => p.p25, 'rgba(124, 58, 237, 0.24)');
+
+    // Optional sample paths
+    if (showSamplePaths) {
+      ctx.strokeStyle = 'rgba(107, 91, 138, 0.22)';
+      ctx.lineWidth = 1;
+      for (const path of samplePaths) {
+        ctx.beginPath();
+        path.forEach((v, idx) => {
+          const x = xFor(idx);
+          const y = yFor(v);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+    }
+
+    // Target line
+    if (targetAmount > 0 && targetAmount <= yMax) {
+      const ty = yFor(targetAmount);
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = '#10B981';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(padL, ty);
+      ctx.lineTo(width - padR, ty);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillStyle = '#047857';
+      ctx.fillText(`Target ${formatY(targetAmount)}`, width - padR - 4, ty - 4);
+    }
+
+    // P10 downside line
+    ctx.strokeStyle = '#F43F5E';
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    percentiles.forEach((p, idx) => {
+      if (idx === 0) ctx.moveTo(xFor(idx), yFor(p.p10));
+      else ctx.lineTo(xFor(idx), yFor(p.p10));
+    });
+    ctx.stroke();
+
+    // P50 Median line
+    ctx.strokeStyle = '#7C3AED';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    percentiles.forEach((p, idx) => {
+      if (idx === 0) ctx.moveTo(xFor(idx), yFor(p.p50));
+      else ctx.lineTo(xFor(idx), yFor(p.p50));
+    });
+    ctx.stroke();
+  }, [percentiles, samplePaths, targetAmount, showSamplePaths, formatY]);
+
+  return (
+    <div ref={containerRef} className="w-full">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 mb-3 text-xs text-[#1E1338]">
+        <span className="inline-flex items-center gap-2">
+          <span className="w-3 h-0.5 bg-[#7C3AED]" /> Median (P50)
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="w-3 h-2.5 rounded-xs bg-[#7C3AED]/30" /> Interquartile (P25–P75)
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="w-3 h-2.5 rounded-xs bg-[#D946EF]/25" /> Outer Band (P10–P90)
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="w-3 h-0.5 bg-[#F43F5E]" /> Downside (P10)
+        </span>
+      </div>
+      <canvas ref={canvasRef} className="w-full block rounded-lg" />
+    </div>
+  );
+}
+
+export function HistogramChart({
+  bins,
+  targetAmount,
+  formatX,
+}: {
+  bins: HistogramBin[];
+  targetAmount: number;
+  formatX: (v: number) => string;
+}) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const maxPct = Math.max(1, ...bins.map((b) => b.frequencyPct));
+
+  return (
+    <div className="w-full">
+      <div className="h-44 flex items-end gap-1 pt-4 border-b border-[#E7DCFA]">
+        {bins.map((bin, idx) => {
+          const hPct = (bin.frequencyPct / maxPct) * 100;
+          const meetsTarget = bin.binEnd >= targetAmount;
+          return (
+            <div
+              key={idx}
+              className="flex-1 h-full flex flex-col justify-end group cursor-pointer"
+              onMouseEnter={() => setHoverIdx(idx)}
+              onMouseLeave={() => setHoverIdx(null)}
+            >
+              <div
+                style={{ height: `${Math.max(2, hPct)}%` }}
+                className={`w-full rounded-t-xs transition-opacity ${
+                  meetsTarget ? 'bg-[#7C3AED]' : 'bg-[#F0ABFC]'
+                } ${hoverIdx === idx ? 'opacity-100' : 'opacity-90'}`}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex justify-between text-[11px] font-mono tabular-nums text-[#81798F] mt-1.5">
+        <span>{bins[0] ? formatX(bins[0].binStart) : ''}</span>
+        <span>
+          {bins[Math.floor(bins.length / 2)]
+            ? formatX(bins[Math.floor(bins.length / 2)].binStart)
+            : ''}
+        </span>
+        <span>{bins[bins.length - 1] ? `${formatX(bins[bins.length - 1].binEnd)}+` : ''}</span>
+      </div>
+      <div className="mt-2 min-h-[20px] text-xs font-mono tabular-nums text-[#81798F]">
+        {hoverIdx !== null && bins[hoverIdx] ? (
+          <span className="text-[#29243A]">
+            Range {formatX(bins[hoverIdx].binStart)} – {formatX(bins[hoverIdx].binEnd)}: {bins[hoverIdx].count} runs ({bins[hoverIdx].frequencyPct}%)
+          </span>
+        ) : (
+          <span className="font-sans">Deep violet bars meet or exceed your target wealth threshold. Hover any bar to inspect frequency.</span>
+        )}
+      </div>
+    </div>
+  );
+}
