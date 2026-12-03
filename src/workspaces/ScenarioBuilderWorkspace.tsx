@@ -183,3 +183,179 @@ export function ScenarioBuilderWorkspace() {
                 {evaluations.map((ev) => (
                   <tr key={ev.scenario.id} className="hover:bg-[#FAF8FF]">
                     <td className="py-2.5 pr-3">
+                      <p className="font-medium text-[#29243A]">{ev.scenario.name}</p>
+                      <p className="text-[11px] text-[#81798F]">{ev.scenario.description}</p>
+                    </td>
+                    <td className="py-2.5 pr-3 text-right">
+                      <input
+                        type="number"
+                        min="0"
+                        step="100"
+                        aria-label={`Monthly contribution for ${ev.scenario.name}`}
+                        className="w-24 text-right px-2 py-1 border border-[#EAE4F3] rounded-md font-mono text-xs"
+                        value={ev.scenario.monthlyContribution}
+                        onChange={(e) =>
+                          updateScenario(ev.scenario.id, {
+                            monthlyContribution: Math.max(0, Number(e.target.value) || 0),
+                          })
+                        }
+                      />
+                    </td>
+                    <td className="py-2.5 pr-3 text-right">
+                      <input
+                        type="number"
+                        step="0.2"
+                        aria-label={`Return for ${ev.scenario.name}`}
+                        className="w-16 text-right px-2 py-1 border border-[#EAE4F3] rounded-md font-mono text-xs"
+                        value={ev.scenario.expectedReturnPct}
+                        onChange={(e) =>
+                          updateScenario(ev.scenario.id, {
+                            expectedReturnPct: Number(e.target.value) || 0,
+                          })
+                        }
+                      />
+                    </td>
+                    <td className="py-2.5 pr-3 text-right">
+                      <input
+                        type="number"
+                        step="0.1"
+                        aria-label={`Inflation for ${ev.scenario.name}`}
+                        className="w-16 text-right px-2 py-1 border border-[#EAE4F3] rounded-md font-mono text-xs"
+                        value={ev.scenario.inflationPct}
+                        onChange={(e) =>
+                          updateScenario(ev.scenario.id, {
+                            inflationPct: Math.max(0, Number(e.target.value) || 0),
+                          })
+                        }
+                      />
+                    </td>
+                    <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-[#29243A]">
+                      {ev.savingsRatePct.toFixed(1)}%
+                    </td>
+                    <td className="py-2.5 pr-3 text-right font-mono tabular-nums font-medium text-[#6D4CC3]">
+                      {fmt(ev.finalNominalWealth, true)}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right font-mono tabular-nums font-medium text-[#2F6441]">
+                      {fmt(ev.finalRealWealth, true)}
+                    </td>
+                    <td className="py-2.5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          addScenario({
+                            ...ev.scenario,
+                            name: `${ev.scenario.name} (Copy)`,
+                          })
+                        }
+                        aria-label={`Duplicate ${ev.scenario.name}`}
+                        className="p-1 text-[#81798F] hover:text-[#6D4CC3] cursor-pointer mr-1"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteScenario(ev.scenario.id)}
+                        aria-label={`Delete ${ev.scenario.name}`}
+                        className="p-1 text-[#81798F] hover:text-[#9E3B4F] cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
+
+      {/* Add Custom Scenario */}
+      <Panel title="Create Custom Scenario" subtitle="Save a new hypothetical plan for side-by-side comparison">
+        <form onSubmit={handleCreate} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Field label="Scenario Name">
+            <input
+              type="text"
+              className={INPUT_CLS}
+              placeholder="e.g., Career Sabbatical Plan"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              required
+            />
+          </Field>
+          <Field label="Description">
+            <input
+              type="text"
+              className={INPUT_CLS}
+              placeholder="Short summary of assumption"
+              value={newDesc}
+              onChange={(e) => setNewDesc(e.target.value)}
+            />
+          </Field>
+          <Field label={`Monthly Income (${prefs.currencySymbol})`}>
+            <input
+              type="number"
+              className={`${INPUT_CLS} font-mono`}
+              value={newIncome}
+              onChange={(e) => setNewIncome(e.target.value)}
+            />
+          </Field>
+          <Field label={`Monthly Expenses (${prefs.currencySymbol})`}>
+            <input
+              type="number"
+              className={`${INPUT_CLS} font-mono`}
+              value={newExpenses}
+              onChange={(e) => setNewExpenses(e.target.value)}
+            />
+          </Field>
+          <Field label={`Monthly Contrib (${prefs.currencySymbol})`}>
+            <input
+              type="number"
+              className={`${INPUT_CLS} font-mono`}
+              value={newContrib}
+              onChange={(e) => setNewContrib(e.target.value)}
+            />
+          </Field>
+          <Field label="Assumed Return (%)">
+            <input
+              type="number"
+              step="0.2"
+              className={`${INPUT_CLS} font-mono`}
+              value={newReturn}
+              onChange={(e) => setNewReturn(e.target.value)}
+            />
+          </Field>
+          <Field label="Inflation (%) / Horizon (Yrs)">
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                step="0.1"
+                aria-label="Inflation percentage"
+                className={`${INPUT_CLS} font-mono`}
+                value={newInflation}
+                onChange={(e) => setNewInflation(e.target.value)}
+              />
+              <input
+                type="number"
+                min="5"
+                max="50"
+                aria-label="Horizon years"
+                className={`${INPUT_CLS} font-mono`}
+                value={newHorizon}
+                onChange={(e) => setNewHorizon(e.target.value)}
+              />
+            </div>
+          </Field>
+          <div className="flex items-end">
+            <PrimaryButton type="submit" className="w-full">
+              <Plus className="w-3.5 h-3.5" /> Save Scenario
+            </PrimaryButton>
+          </div>
+        </form>
+      </Panel>
+
+      <AssumptionNote>
+        Scenario comparisons apply monthly compounding at each scenario’s hypothetical constant return and deflate nominal balances by (1 + inflation)^t to display real purchasing power.
+      </AssumptionNote>
+    </div>
+  );
+}
