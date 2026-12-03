@@ -202,3 +202,199 @@ export function NetWorthWorkspace() {
                     {a.category} · {SOURCE_LABELS[a.valuationSource]} · Updated {formatDate(a.updatedAt, prefs.dateFormat)}
                   </p>
                 </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <input
+                    type="number"
+                    min="0"
+                    step="100"
+                    aria-label={`Value for ${a.name}`}
+                    className="w-28 text-right px-2 py-1 border border-[#EAE4F3] rounded-md font-mono text-xs"
+                    value={a.value}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (Number.isFinite(v) && v >= 0) {
+                        updateAsset(a.id, {
+                          value: v,
+                          valuationSource: a.valuationSource === 'sample-data' ? 'user-estimate' : a.valuationSource,
+                          updatedAt: new Date().toISOString().slice(0, 10),
+                        });
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => deleteAsset(a.id)}
+                    aria-label={`Delete ${a.name}`}
+                    className="p-1 text-[#81798F] hover:text-[#9E3B4F] cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {assets.length === 0 && (
+              <p className="text-xs text-[#81798F] py-3">No assets entered yet.</p>
+            )}
+          </div>
+
+          <form onSubmit={handleAddAsset} className="space-y-3 pt-4 border-t border-[#EAE4F3]">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Asset Name">
+                <input
+                  type="text"
+                  className={INPUT_CLS}
+                  placeholder="e.g., Brokerage Account"
+                  value={aName}
+                  onChange={(e) => setAName(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Category">
+                <select
+                  className={SELECT_CLS}
+                  value={aCategory}
+                  onChange={(e) => setACategory(e.target.value as AssetCategory)}
+                >
+                  <option value="cash">Cash</option>
+                  <option value="savings">Savings</option>
+                  <option value="investments">Investments</option>
+                  <option value="property">Property (User Valuation)</option>
+                  <option value="other">Other Asset</option>
+                </select>
+              </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={`Value (${prefs.currencySymbol})`}>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  className={`${INPUT_CLS} font-mono`}
+                  value={aValue}
+                  onChange={(e) => setAValue(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Valuation Source">
+                <select
+                  className={SELECT_CLS}
+                  value={aSource}
+                  onChange={(e) => setASource(e.target.value as ValuationSource)}
+                >
+                  <option value="user-estimate">User-entered estimate</option>
+                  <option value="statement-balance">Manual statement entry</option>
+                </select>
+              </Field>
+            </div>
+            <PrimaryButton type="submit">
+              <Plus className="w-3.5 h-3.5" /> Add Asset
+            </PrimaryButton>
+          </form>
+        </Panel>
+
+        <Panel title="Liabilities" subtitle="Track loans, mortgages, credit balances, and other obligations">
+          <div className="divide-y divide-[#EAE4F3] mb-5">
+            {liabilities.map((l) => (
+              <div key={l.id} className="py-3 flex items-center justify-between gap-3 text-xs">
+                <div className="min-w-0">
+                  <p className="font-medium text-[#29243A] truncate">{l.name}</p>
+                  <p className="text-[#81798F] capitalize">
+                    {l.category} · {l.interestRatePct}% APR · {SOURCE_LABELS[l.valuationSource]}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <input
+                    type="number"
+                    min="0"
+                    step="100"
+                    aria-label={`Balance for ${l.name}`}
+                    className="w-28 text-right px-2 py-1 border border-[#EAE4F3] rounded-md font-mono text-xs"
+                    value={l.balance}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (Number.isFinite(v) && v >= 0) {
+                        updateLiability(l.id, {
+                          balance: v,
+                          updatedAt: new Date().toISOString().slice(0, 10),
+                        });
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => deleteLiability(l.id)}
+                    aria-label={`Delete ${l.name}`}
+                    className="p-1 text-[#81798F] hover:text-[#9E3B4F] cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {liabilities.length === 0 && (
+              <p className="text-xs text-[#81798F] py-3">No liabilities recorded.</p>
+            )}
+          </div>
+
+          <form onSubmit={handleAddLiability} className="space-y-3 pt-4 border-t border-[#EAE4F3]">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Liability Name">
+                <input
+                  type="text"
+                  className={INPUT_CLS}
+                  placeholder="e.g., Home Mortgage"
+                  value={lName}
+                  onChange={(e) => setLName(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Category">
+                <select
+                  className={SELECT_CLS}
+                  value={lCategory}
+                  onChange={(e) => setLCategory(e.target.value as LiabilityCategory)}
+                >
+                  <option value="loan">Loan</option>
+                  <option value="credit">Credit Balance</option>
+                  <option value="mortgage">Mortgage</option>
+                  <option value="other">Other Liability</option>
+                </select>
+              </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={`Balance (${prefs.currencySymbol})`}>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  className={`${INPUT_CLS} font-mono`}
+                  value={lBalance}
+                  onChange={(e) => setLBalance(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Interest Rate (% APR)">
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.1"
+                  className={`${INPUT_CLS} font-mono`}
+                  value={lRate}
+                  onChange={(e) => setLRate(e.target.value)}
+                />
+              </Field>
+            </div>
+            <PrimaryButton type="submit">
+              <Plus className="w-3.5 h-3.5" /> Add Liability
+            </PrimaryButton>
+          </form>
+        </Panel>
+      </div>
+
+      <AssumptionNote title="Valuation Disclaimer">
+        All asset and property values shown here are user-entered estimates or manual statement entries rather than verified live market valuations.
+      </AssumptionNote>
+    </div>
+  );
+}
