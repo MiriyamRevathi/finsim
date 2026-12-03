@@ -379,3 +379,189 @@ export function LandingPage({ onRequestEnter }: LandingPageProps) {
                     </h3>
 
                     <p className="text-xs text-[#564873] leading-relaxed mt-2.5">
+                      {post.summary}
+                    </p>
+
+                    <p className="font-mono text-[11px] text-[#7C3AED] mt-4 pt-3 border-t border-[#E7DCFA]">
+                      {post.formulaPreview}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="px-5 sm:px-6 pb-5 flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onRequestEnter(post.targetWorkspace, post.ctaLabel)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C3AED] hover:text-[#6D28D9] cursor-pointer whitespace-nowrap"
+                  >
+                    <Lock className="w-3.5 h-3.5" /> {post.ctaLabel}
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActivePostPreview(post)}
+                    className="text-xs text-[#6B5B8A] hover:text-[#1E1338] cursor-pointer whitespace-nowrap"
+                  >
+                    Preview
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* Numbered Simulation Labs Section */}
+        <section id="labs" className="py-14 lg:py-16 border-b border-[#E7DCFA]">
+          <div className="max-w-2xl mb-10">
+            <p className="text-xs font-semibold text-[#D946EF] mb-1.5">
+              Interactive Architecture
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E1338] tracking-tight">
+              Four quantitative suites inside one local workspace
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {LAB_CHAPTERS.map((chap) => (
+              <div
+                key={chap.num}
+                className="bg-white border border-[#E7DCFA] rounded-2xl p-6 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-baseline justify-between gap-3 mb-2">
+                    <span
+                      className="font-display text-lg font-bold"
+                      style={{ color: chap.accent }}
+                    >
+                      {chap.num}
+                    </span>
+                    <span className="font-mono text-[11px] text-[#6B5B8A]">{chap.metric}</span>
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-[#1E1338]">{chap.title}</h3>
+                  <p className="text-sm text-[#564873] leading-relaxed mt-2">{chap.summary}</p>
+                </div>
+
+                <div className="mt-6 pt-4 border-t border-[#E7DCFA]">
+                  <button
+                    type="button"
+                    onClick={() => onRequestEnter(chap.workspace, chap.title)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C3AED] hover:text-[#6D28D9] cursor-pointer"
+                  >
+                    Sign in to enter suite <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Methodology & Conversion Band */}
+        <section id="methodology" className="py-14 lg:py-16">
+          <div className="bg-white border border-[#E7DCFA] rounded-2xl p-7 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            <div className="max-w-2xl">
+              <p className="text-xs font-semibold text-[#047857] mb-2">
+                Transparent Calculation Engine
+              </p>
+              <h2 className="font-display text-2xl font-bold text-[#1E1338] tracking-tight">
+                Ready to run your own personal finance simulations?
+              </h2>
+              <p className="text-sm text-[#564873] leading-relaxed mt-2.5">
+                Sign in or create a local profile in seconds. Every calculation executes directly in your browser with documented mathematical assumptions, reproducible random seeds, and full CSV/JSON portability.
+              </p>
+            </div>
+            <div className="shrink-0">
+              <PrimaryButton
+                className="px-6 py-3 text-sm"
+                onClick={() => onRequestEnter('dashboard', 'FinSim Home Dashboard')}
+              >
+                Sign In to Enter FinSim <ArrowRight className="w-4 h-4" />
+              </PrimaryButton>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* Quiet Editorial Footer */}
+      <footer className="border-t border-[#E7DCFA] bg-white">
+        <div className="max-w-[1280px] mx-auto px-5 sm:px-8 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#6B5B8A]">
+          <div>
+            <span className="font-display font-bold text-[#7C3AED] mr-3">FinSim</span>
+            <span>Personal Finance Engineering Lab · Educational modeling platform, not regulated financial advice.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onRequestEnter('dashboard', 'FinSim Home Dashboard')}
+            className="font-medium text-[#7C3AED] hover:underline cursor-pointer whitespace-nowrap"
+          >
+            Sign In
+          </button>
+        </div>
+      </footer>
+
+      {/* Creative Post Preview Drawer/Modal (Gated CTA to enter live simulator) */}
+      {activePostPreview && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#1E1338]/45 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={activePostPreview.title}
+          onClick={() => setActivePostPreview(null)}
+        >
+          <div
+            className="w-full max-w-xl bg-white border border-[#E7DCFA] rounded-2xl overflow-hidden shadow-xl max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="aspect-16/9 w-full overflow-hidden border-b border-[#E7DCFA]">
+              <EditorialImage
+                src={activePostPreview.imagePath}
+                alt={activePostPreview.imageAlt}
+                accentHex={activePostPreview.accentHex}
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B5B8A]">
+                <span className="font-semibold" style={{ color: activePostPreview.accentHex }}>
+                  {activePostPreview.category}
+                </span>
+                <span>·</span>
+                <span>{activePostPreview.author}</span>
+                <span>·</span>
+                <span>{activePostPreview.publishedDate}</span>
+              </div>
+              <h3 className="font-display text-xl font-bold text-[#1E1338] leading-snug">
+                {activePostPreview.title}
+              </h3>
+              <p className="text-sm text-[#564873] leading-relaxed">
+                {activePostPreview.summary}
+              </p>
+              <div className="p-4 rounded-xl bg-[#FAF7FF] border border-[#E7DCFA] space-y-1.5">
+                <p className="text-[11px] font-semibold text-[#6B5B8A]">Underlying Equation</p>
+                <p className="font-mono text-sm font-medium text-[#7C3AED]">
+                  {activePostPreview.formulaPreview}
+                </p>
+                <p className="text-xs font-medium text-[#047857] pt-1">
+                  {activePostPreview.keyInsight}
+                </p>
+              </div>
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <SecondaryButton onClick={() => setActivePostPreview(null)}>
+                  Close Preview
+                </SecondaryButton>
+                <PrimaryButton
+                  onClick={() => {
+                    const target = activePostPreview;
+                    setActivePostPreview(null);
+                    onRequestEnter(target.targetWorkspace, target.ctaLabel);
+                  }}
+                >
+                  <Lock className="w-3.5 h-3.5" /> Sign In & {activePostPreview.ctaLabel}
+                </PrimaryButton>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
