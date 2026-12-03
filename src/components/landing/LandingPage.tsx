@@ -189,3 +189,193 @@ export function LandingPage({ onRequestEnter }: LandingPageProps) {
             <div className="mt-8 space-y-5">
               <div className="flex flex-wrap items-center gap-3">
                 <PrimaryButton
+                  className="px-6 py-3 text-sm"
+                  onClick={() => onRequestEnter('dashboard', 'FinSim Home Dashboard')}
+                >
+                  Enter Financial Lab <ArrowRight className="w-4 h-4" />
+                </PrimaryButton>
+                <a
+                  href="#posts"
+                  className="inline-flex items-center gap-1.5 px-5 py-3 text-sm font-medium text-[#1E1338] bg-white hover:bg-[#F4EEFF] border border-[#E7DCFA] rounded-lg transition-colors whitespace-nowrap"
+                >
+                  Browse Creative Posts
+                </a>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6B5B8A]">
+                <span>Local-first IndexedDB storage</span>
+                <span aria-hidden="true">·</span>
+                <span>Zero external APIs</span>
+                <span aria-hidden="true">·</span>
+                <span>Educational modeling tool</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Dominant Visual Focal Anchor */}
+          <div className="lg:col-span-6">
+            <div className="h-full min-h-[280px] sm:min-h-[360px] rounded-2xl overflow-hidden border border-[#E7DCFA] bg-white">
+              <EditorialImage
+                src={HERO_ARTWORK_PATH}
+                alt="Vibrant optical glass prisms refracting electric violet, magenta, coral, and gold trajectories representing quantitative finance"
+                accentHex="#7C3AED"
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Full-Width 4-Column Proof / Specification Strip Below Hero */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 pb-14 border-b border-[#E7DCFA]">
+          {[
+            { value: '18', label: 'Interactive Workspaces', sub: 'Budgets, loans, Monte Carlo & more', accent: '#7C3AED' },
+            { value: '10,000', label: 'Seeded Stochastic Paths', sub: 'Web Worker Mulberry32 GBM engine', accent: '#D946EF' },
+            { value: '28-Digit', label: 'Decimal.js Arithmetic', sub: 'Explicit half-up currency rounding', accent: '#10B981' },
+            { value: '100%', label: 'Browser-Local Privacy', sub: 'Salted PBKDF2 sign-in + IndexedDB', accent: '#F43F5E' },
+          ].map((stat) => (
+            <div
+              key={stat.label}
+              className="bg-white border border-[#E7DCFA] rounded-xl p-5"
+            >
+              <p
+                className="font-mono tabular-nums text-2xl sm:text-3xl font-semibold tracking-tight"
+                style={{ color: stat.accent }}
+              >
+                {stat.value}
+              </p>
+              <p className="font-display text-sm font-semibold text-[#1E1338] mt-1.5">
+                {stat.label}
+              </p>
+              <p className="text-xs text-[#6B5B8A] mt-0.5">{stat.sub}</p>
+            </div>
+          ))}
+        </section>
+
+        {/* Creative Posts Editorial Showcase */}
+        <section id="posts" className="py-14 lg:py-16 border-b border-[#E7DCFA]">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8">
+            <div>
+              <p className="text-xs font-semibold text-[#7C3AED] mb-1.5">
+                Featured Research & Creative Dispatches
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E1338] tracking-tight">
+                Creative Finance Posts
+              </h2>
+              <p className="text-sm text-[#6B5B8A] mt-1.5 max-w-2xl">
+                Every post pairs visual storytelling with a live FinSim mathematical model. Click any post to inspect its formula or sign in to launch its interactive simulation workspace.
+              </p>
+            </div>
+
+            {/* Functional Interactive Filter Tabs */}
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F4EEFF] border border-[#E7DCFA] rounded-lg self-start">
+              {POST_CATEGORIES.map((cat) => {
+                const active = cat === selectedCategory;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      active
+                        ? 'bg-[#7C3AED] text-white'
+                        : 'text-[#6B5B8A] hover:text-[#1E1338]'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Lead Asymmetric Featured Post */}
+          {featuredPost && (
+            <article className="bg-white border border-[#E7DCFA] rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch mb-8">
+              <div className="lg:col-span-6 min-h-[240px] sm:min-h-[320px]">
+                <EditorialImage
+                  src={featuredPost.imagePath}
+                  alt={featuredPost.imageAlt}
+                  accentHex={featuredPost.accentHex}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B5B8A] mb-3">
+                    <span className="font-semibold" style={{ color: featuredPost.accentHex }}>
+                      {featuredPost.category}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{featuredPost.author}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{featuredPost.publishedDate}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{featuredPost.readMinutes} min read</span>
+                  </div>
+
+                  <h3 className="font-display text-xl sm:text-2xl font-bold text-[#1E1338] tracking-tight leading-snug">
+                    {featuredPost.title}
+                  </h3>
+
+                  <p className="text-sm text-[#564873] leading-relaxed mt-3">
+                    {featuredPost.summary}
+                  </p>
+
+                  <div className="mt-5 pt-4 border-t border-[#E7DCFA] space-y-1.5">
+                    <p className="font-mono text-xs font-medium text-[#7C3AED]">
+                      {featuredPost.formulaPreview}
+                    </p>
+                    <p className="text-xs font-medium text-[#047857]">
+                      {featuredPost.keyInsight}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <PrimaryButton
+                    onClick={() =>
+                      onRequestEnter(featuredPost.targetWorkspace, featuredPost.ctaLabel)
+                    }
+                  >
+                    <Lock className="w-3.5 h-3.5" /> {featuredPost.ctaLabel}
+                  </PrimaryButton>
+                  <SecondaryButton onClick={() => setActivePostPreview(featuredPost)}>
+                    Quick Preview
+                  </SecondaryButton>
+                </div>
+              </div>
+            </article>
+          )}
+
+          {/* Secondary Creative Posts Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {secondaryPosts.map((post) => (
+              <article
+                key={post.id}
+                className="bg-white border border-[#E7DCFA] rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#C4B5FD] transition-colors"
+              >
+                <div>
+                  <div className="aspect-4/3 w-full overflow-hidden border-b border-[#E7DCFA]">
+                    <EditorialImage
+                      src={post.imagePath}
+                      alt={post.imageAlt}
+                      accentHex={post.accentHex}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="p-5 sm:p-6">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#6B5B8A] mb-2.5">
+                      <span className="font-semibold" style={{ color: post.accentHex }}>
+                        {post.category}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{post.publishedDate}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{post.readMinutes} min read</span>
+                    </div>
+
+                    <h3 className="font-display text-base font-bold text-[#1E1338] leading-snug">
+                      {post.title}
+                    </h3>
+
+                    <p className="text-xs text-[#564873] leading-relaxed mt-2.5">
