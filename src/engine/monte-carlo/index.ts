@@ -124,3 +124,138 @@ export function runMonteCarloSimulation(config: MonteCarloConfig): MonteCarloRes
   // Choose log-drift so expected annual return matches user's arithmetic expectedReturnPct
   const mu = Math.log(Math.max(0.01, 1 + annualExpected));
   const driftStep = (mu - 0.5 * sigma * sigma) * dt;
+  const volStep = sigma * sqrtDt;
+
+  const rng = createMulberry32(Math.trunc(config.seed));
+  const nextNormal = createNormalGenerator(rng);
+
+  // Store values per year across all simulations: yearlyColumns[year][sim]
+  const yearlyColumns: Float64Array[] = Array.from(
+    { length: years + 1 },
+    () => new Float64Array(sims)
+  );
+
+  const samplePathCount = Math.min(16, sims);
+  const samplePaths: number[][] = [];
+  let totalContributed = config.initialValue;
+  const withdrawStart = config.annualWithdrawalStartYear;
+  const monthlyWithdrawal = (config.annualWithdrawalAmount || 0) / 12;
+
+  for (let y = 1; y <= years; y++) {
+    const isWithdrawing = withdrawStart !== null && y >= withdrawStart;
+    if (!isWithdrawing) {
+      totalContributed += config.monthlyContribution * 12;
+    }
+  }
+
+  for (let s = 0; s < sims; s++) {
+    let value = config.initialValue;
+    yearlyColumns[0][s] = value;
+    const recordPath = s < samplePathCount;
+    const path = recordPath ? [roundMoney(value)] : null;
+
+    for (let y = 1; y <= years; y++) {
+      const isWithdrawing = withdrawStart !== null && y >= withdrawStart;
+      for (let m = 0; m < 12; m++) {
+        const z = sigma > 0 ? nextNormal() : 0;
+        const growthFactor = Math.exp(driftStep + volStep * z);
+        value = value * growthFactor;
+        if (isWithdrawing) {
+          value = Math.max(0, value - monthlyWithdrawal);
+        } else {
+          value = Math.max(0, value + config.monthlyContribution);
+        }
+      }
+      yearlyColumns[y][s] = value;
+      if (path) path.push(roundMoney(value));
+    }
+
+    if (path) samplePaths.push(path);
+  }
+
+  const yearlyPercentiles: MonteCarloYearPercentiles[] = [];
+  const yearlyPercentilesReal: MonteCarloYearPercentiles[] = [];
+
+  for (let y = 0; y <= years; y++) {
+    const arr = Array.from(yearlyColumns[y]).sort((a, b) => a - b);
+    const inflator = Math.pow(1 + inflation, y);
+
+    const p10 = computePercentile(arr, 0.1);
+    const p25 = computePercentile(arr, 0.25);
+    const p50 = computePercentile(arr, 0.5);
+    const p75 = computePercentile(arr, 0.75);
+    const p90 = computePercentile(arr, 0.9);
+
+    yearlyPercentiles.push({
+      year: y,
+      p10: roundMoney(p10),
+      p25: roundMoney(p25),
+      p50: roundMoney(p50),
+      p75: roundMoney(p75),
+      p90: roundMoney(p90),
+    });
+
+    yearlyPercentilesReal.push({
+      year: y,
+      p10: roundMoney(p10 / inflator),
+      p25: roundMoney(p25 / inflator),
+      p50: roundMoney(p50 / inflator),
+      p75: roundMoney(p75 / inflator),
+      p90: roundMoney(p90 / inflator),
+    });
+  }
+
+  const terminalSorted = Array.from(yearlyColumns[years]).sort((a, b) => a - b);
+  const terminalSum = terminalSorted.reduce((acc, v) => acc + v, 0);
+  const meanNominal = terminalSum / sims;
+  const hitTargetCount = terminalSorted.filter((v) => v >= config.targetAmount).length;
+  const shortfallCount = terminalSorted.filter((v) => v < totalContributed).length;
+
+  // Build 18-bin histogram clipped at P98 to avoid extreme outlier distortion while counting tail in top bin
+  const minBinVal = terminalSorted[0] ?? 0;
+  const maxBinCap = Math.max(minBinVal + 1, computePercentile(terminalSorted, 0.98));
+  const binCount = 18;
+  const binWidth = (maxBinCap - minBinVal) / binCount;
+  const counts = new Array<number>(binCount).fill(0);
+
+  for (const val of terminalSorted) {
+    const rawIdx = Math.floor((val - minBinVal) / binWidth);
+    const idx = Math.max(0, Math.min(binCount - 1, rawIdx));
+    counts[idx]++;
+  }
+
+  const histogram: HistogramBin[] = counts.map((count, i) => ({
+    binStart: roundMoney(minBinVal + i * binWidth),
+    binEnd: roundMoney(minBinVal + (i + 1) * binWidth),
+    count,
+    frequencyPct: roundMoney((count / sims) * 100, 2),
+  }));
+
+  const finalP = yearlyPercentiles[years];
+  const finalReal = yearlyPercentilesReal[years];
+  const elapsedMs = Math.max(1, Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0));
+
+  return {
+    seed: Math.trunc(config.seed),
+    simulations: sims,
+    horizonYears: years,
+    elapsedMs,
+    medianNominal: finalP.p50,
+    medianReal: finalReal.p50,
+    meanNominal: roundMoney(meanNominal),
+    p10Nominal: finalP.p10,
+    p25Nominal: finalP.p25,
+    p75Nominal: finalP.p75,
+    p90Nominal: finalP.p90,
+    worstOutcome: roundMoney(terminalSorted[0] ?? 0),
+    bestOutcome: roundMoney(terminalSorted[terminalSorted.length - 1] ?? 0),
+    probabilityOfTargetPct: roundMoney((hitTargetCount / sims) * 100, 2),
+    probabilityOfShortfallPct: roundMoney((shortfallCount / sims) * 100, 2),
+    totalContributions: roundMoney(totalContributed),
+    yearlyPercentiles,
+    yearlyPercentilesReal,
+    samplePaths,
+    histogram,
+    assumptions: `Seeded Mulberry32 + Box-Muller log-normal GBM model (${sims} paths, seed ${Math.trunc(config.seed)}), monthly steps with ${config.expectedReturnPct}% expected return, ${config.volatilityPct}% annualized volatility, and ${config.inflationPct}% inflation. Statistical simulations are educational models and do not predict future market returns.`,
+  };
+}
