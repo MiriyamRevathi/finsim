@@ -101,3 +101,104 @@ export function AuthModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close sign-in dialog"
+            className="p-1.5 rounded-lg text-[#6B5B8A] hover:text-[#1E1338] hover:bg-[#F4EEFF] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="mb-5">
+          <SegmentedControl
+            value={mode}
+            onChange={(next) => {
+              setMode(next);
+              setError('');
+            }}
+            options={[
+              { value: 'login', label: 'Sign In' },
+              { value: 'register', label: 'Create Account' },
+            ]}
+          />
+        </div>
+
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+          {mode === 'register' && (
+            <Field label="Full Name">
+              <input
+                type="text"
+                autoComplete="name"
+                className={INPUT_CLS}
+                placeholder="Alex Rivera"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+            </Field>
+          )}
+
+          <Field label="Email Address">
+            <input
+              type="email"
+              autoComplete="email"
+              className={INPUT_CLS}
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </Field>
+
+          <Field label="Password" hint={mode === 'register' ? 'Min 8 characters' : undefined}>
+            <input
+              type="password"
+              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+              className={INPUT_CLS}
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              minLength={mode === 'register' ? 8 : 1}
+              required
+            />
+          </Field>
+
+          {mode === 'register' && (
+            <Field label="Confirm Password">
+              <input
+                type="password"
+                autoComplete="new-password"
+                className={INPUT_CLS}
+                placeholder="••••••••"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                minLength={8}
+                required
+              />
+            </Field>
+          )}
+
+          {error && (
+            <div className="px-3.5 py-2.5 rounded-lg bg-[#FFF1F2] border border-[#FECDD3] text-xs text-[#BE123C]">
+              {error}
+            </div>
+          )}
+
+          <PrimaryButton type="submit" disabled={submitting} className="w-full py-2.5">
+            {submitting
+              ? 'Verifying...'
+              : mode === 'login'
+              ? 'Sign In & Enter FinSim'
+              : 'Create Profile & Enter FinSim'}
+          </PrimaryButton>
+        </form>
+
+        <div className="mt-5 pt-4 border-t border-[#E7DCFA] flex items-start gap-2 text-[11px] text-[#6B5B8A] leading-relaxed">
+          <ShieldCheck className="w-4 h-4 text-[#047857] shrink-0 mt-0.5" />
+          <span>
+            100% local privacy: credentials are salted and hashed with PBKDF2-SHA256 inside your browser’s IndexedDB. No cloud server or external account is used.
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
