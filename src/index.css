@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #FAF7FF;
+  --color-surface: #FFFFFF;
+  --color-lavender: #A855F7;
+  --color-violet-deep: #7C3AED;
+  --color-magenta: #D946EF;
+  --color-lavender-soft: #F4EEFF;
+  --color-rose-pale: #FFF1F2;
+  --color-lilac: #F4EEFF;
+  --color-ink: #1E1338;
+  --color-ink-muted: #6B5B8A;
+  --color-hairline: #E7DCFA;
+  --color-positive: #10B981;
+  --color-positive-ink: #047857;
+  --color-negative: #F43F5E;
+  --color-negative-ink: #BE123C;
+  --color-warning: #F59E0B;
+  --color-warning-ink: #B45309;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  input, select, textarea {
+    color: var(--color-ink);
+  }
+
+  *:focus-visible {
+    outline: 2px solid #7C3AED;
+    outline-offset: 2px;
+  }
+}
+
+/* Custom range slider in Vibrant Violet-Magenta palette */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  background: linear-gradient(90deg, #EDE9FE 0%, #F5D0FE 100%);
+  border-radius: 999px;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #7C3AED;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(124, 58, 237, 0.35);
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #7C3AED;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(124, 58, 237, 0.35);
+  cursor: pointer;
+}
+
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #29243A !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+}
