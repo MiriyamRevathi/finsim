@@ -362,3 +362,180 @@ export function BudgetWorkspace() {
                   onChange={(e) => setBPeriod(e.target.value as BudgetPeriod)}
                 >
                   <option value="monthly">Monthly</option>
+                  <option value="yearly">Yearly</option>
+                </select>
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Select Category">
+                <select
+                  className={SELECT_CLS}
+                  value={bCategory}
+                  onChange={(e) => setBCategory(e.target.value)}
+                >
+                  {allCategories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Or Custom Category">
+                <input
+                  type="text"
+                  className={INPUT_CLS}
+                  placeholder="e.g., Pet Care"
+                  value={bCustomCat}
+                  onChange={(e) => setBCustomCat(e.target.value)}
+                />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={`Spending Limit (${prefs.currencySymbol})`}>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  className={`${INPUT_CLS} font-mono tabular-nums`}
+                  value={bLimit}
+                  onChange={(e) => setBLimit(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Alert Threshold (%)">
+                <input
+                  type="number"
+                  min="50"
+                  max="100"
+                  className={`${INPUT_CLS} font-mono tabular-nums`}
+                  value={bAlertPct}
+                  onChange={(e) => setBAlertPct(e.target.value)}
+                />
+              </Field>
+            </div>
+
+            <PrimaryButton type="submit">
+              <Plus className="w-3.5 h-3.5" /> Add Budget Rule
+            </PrimaryButton>
+          </form>
+        </Panel>
+
+        <Panel title="Recurring Transactions" subtitle="Track repeating bills and log them directly to your ledger">
+          <div className="divide-y divide-[#EAE4F3] mb-5">
+            {recurring.map((r) => (
+              <div key={r.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                <div className="min-w-0">
+                  <p className={`font-medium ${r.active ? 'text-[#29243A]' : 'text-[#81798F] line-through'}`}>
+                    {r.name}
+                  </p>
+                  <p className="text-[#81798F]">
+                    {r.category} · {r.frequency} · Next {formatDate(r.nextDueDate, prefs.dateFormat)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <span className="font-mono tabular-nums font-medium text-[#29243A]">
+                    {r.type === 'income' ? '+' : '−'}
+                    {fmt(r.amount)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => logRecurringAsTransaction(r.id)}
+                    className="text-[#6D4CC3] hover:underline cursor-pointer"
+                  >
+                    Log
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleRecurring(r.id)}
+                    className="text-[#81798F] hover:text-[#29243A] cursor-pointer"
+                  >
+                    {r.active ? 'Pause' : 'Resume'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteRecurring(r.id)}
+                    aria-label={`Delete recurring ${r.name}`}
+                    className="text-[#81798F] hover:text-[#9E3B4F] cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {recurring.length === 0 && (
+              <p className="text-xs text-[#81798F] py-3">No recurring items defined yet.</p>
+            )}
+          </div>
+
+          <form onSubmit={handleAddRecurring} className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-4 border-t border-[#EAE4F3]">
+            <input
+              type="text"
+              className={`${INPUT_CLS} text-xs`}
+              placeholder="Bill / Income name"
+              value={rName}
+              onChange={(e) => setRName(e.target.value)}
+              required
+            />
+            <select
+              className={`${SELECT_CLS} text-xs`}
+              value={rType}
+              onChange={(e) => setRType(e.target.value as TransactionType)}
+            >
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              className={`${INPUT_CLS} text-xs font-mono`}
+              placeholder="Amount"
+              value={rAmount}
+              onChange={(e) => setRAmount(e.target.value)}
+              required
+            />
+            <select
+              className={`${SELECT_CLS} text-xs`}
+              value={rCategory}
+              onChange={(e) => setRCategory(e.target.value)}
+            >
+              {[...DEFAULT_CATEGORIES.expense, ...DEFAULT_CATEGORIES.income].map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <select
+              className={`${SELECT_CLS} text-xs`}
+              value={rFreq}
+              onChange={(e) => setRFreq(e.target.value as 'monthly' | 'quarterly' | 'yearly')}
+            >
+              <option value="monthly">Monthly</option>
+              <option value="quarterly">Quarterly</option>
+              <option value="yearly">Yearly</option>
+            </select>
+            <input
+              type="date"
+              className={`${INPUT_CLS} text-xs font-mono`}
+              value={rDueDate}
+              onChange={(e) => setRDueDate(e.target.value)}
+            />
+            <select
+              className={`${SELECT_CLS} text-xs col-span-2 sm:col-span-2`}
+              value={rMethod}
+              onChange={(e) => setRMethod(e.target.value)}
+            >
+              <option value="Auto-Pay">Auto-Pay</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Credit Card">Credit Card</option>
+              <option value="Direct Deposit">Direct Deposit</option>
+            </select>
+            <PrimaryButton type="submit">Add Recurring</PrimaryButton>
+          </form>
+        </Panel>
+      </div>
+    </div>
+  );
+}
