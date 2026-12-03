@@ -105,3 +105,101 @@ export function EducationWorkspace() {
           </div>
 
           {/* Worked Numerical Example */}
+          <div className="mt-6 pt-5 border-t border-[#EAE4F3]">
+            <h3 className="font-display text-sm font-semibold text-[#29243A] mb-2">Worked Example</h3>
+            <p className="text-xs text-[#81798F] mb-3">{activeModule.workedExample.scenario}</p>
+            <ol className="space-y-1.5 text-xs font-mono text-[#29243A] bg-[#FAF8FF] border border-[#EAE4F3] rounded-xl p-4 list-decimal list-inside">
+              {activeModule.workedExample.steps.map((s, idx) => (
+                <li key={idx}>{s}</li>
+              ))}
+            </ol>
+            <p className="text-xs font-semibold text-[#2F6441] mt-2.5">
+              Result: {activeModule.workedExample.result}
+            </p>
+          </div>
+
+          {/* Practical Lab Challenge */}
+          <div className="mt-6 pt-5 border-t border-[#EAE4F3] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="font-display text-sm font-semibold text-[#29243A]">Practical Lab Challenge</h3>
+              <p className="text-xs text-[#564D68] mt-1">{activeModule.practicalChallenge.prompt}</p>
+              <p className="text-[11px] text-[#81798F] mt-1">Hint: {activeModule.practicalChallenge.hint}</p>
+            </div>
+            <SecondaryButton
+              onClick={() => setActiveWorkspace(activeModule.practicalChallenge.targetWorkspace as WorkspaceId)}
+            >
+              Open Lab <ArrowRight className="w-3.5 h-3.5" />
+            </SecondaryButton>
+          </div>
+        </Panel>
+
+        {/* Knowledge Check Quiz */}
+        <Panel
+          title="Knowledge Check"
+          subtitle="Verify your understanding with worked explanations"
+        >
+          <div className="space-y-5">
+            {activeModule.quiz.map((q, qIdx) => {
+              const chosen = answers[q.id];
+              return (
+                <div key={q.id} className="space-y-2.5">
+                  <p className="text-sm font-medium text-[#29243A]">
+                    {qIdx + 1}. {q.question}
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {q.options.map((opt, optIdx) => {
+                      const selected = chosen === optIdx;
+                      let stateCls = 'bg-white border-[#EAE4F3] text-[#29243A] hover:bg-[#FAF8FF]';
+                      if (isSubmitted) {
+                        if (optIdx === q.correctIndex) {
+                          stateCls = 'bg-[#EDF7F0] border-[#86B995] text-[#2F6441] font-medium';
+                        } else if (selected && optIdx !== q.correctIndex) {
+                          stateCls = 'bg-[#FCE7F3] border-[#DE8999] text-[#9E3B4F]';
+                        }
+                      } else if (selected) {
+                        stateCls = 'bg-[#EEE7FF] border-[#6D4CC3] text-[#6D4CC3] font-medium';
+                      }
+                      return (
+                        <button
+                          key={optIdx}
+                          type="button"
+                          onClick={() => !isSubmitted && handleSelectOption(q.id, optIdx)}
+                          className={`text-left px-3.5 py-2.5 text-xs rounded-lg border transition-colors cursor-pointer ${stateCls}`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {isSubmitted && (
+                    <p className="text-xs text-[#564D68] bg-[#FAF8FF] border border-[#EAE4F3] rounded-lg px-3 py-2">
+                      <span className="font-semibold text-[#6D4CC3]">Explanation: </span>
+                      {q.explanation}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+
+            <div className="flex items-center justify-between pt-3 border-t border-[#EAE4F3]">
+              <div className="text-xs text-[#81798F]">
+                {quizProgress[activeModule.id] && (
+                  <span>
+                    Saved score: <strong className="text-[#29243A]">{quizProgress[activeModule.id].score}/{quizProgress[activeModule.id].total}</strong>
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                {isSubmitted ? (
+                  <SecondaryButton onClick={handleResetQuiz}>Retake Quiz</SecondaryButton>
+                ) : (
+                  <PrimaryButton onClick={handleGradeQuiz}>Check Answers</PrimaryButton>
+                )}
+              </div>
+            </div>
+          </div>
+        </Panel>
+      </div>
+    </div>
+  );
+}
