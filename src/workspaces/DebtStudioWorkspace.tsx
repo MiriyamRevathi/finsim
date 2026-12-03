@@ -200,3 +200,194 @@ export function DebtStudioWorkspace() {
                   id: 'snowball',
                   label: 'Debt Snowball',
                   color: '#D946EF',
+                  values: chartMonths.map((m) => valAt(comparison.snowball.monthlyTimeline, m)),
+                },
+                {
+                  id: 'avalanche',
+                  label: 'Debt Avalanche',
+                  color: '#7C3AED',
+                  values: chartMonths.map((m) => valAt(comparison.avalanche.monthlyTimeline, m)),
+                  fillArea: true,
+                },
+              ]}
+              formatY={(v) => fmt(v, true)}
+              formatTooltip={(v) => fmt(v)}
+            />
+          ) : (
+            <EmptyState
+              title="No active debts tracked"
+              description="Add loans or credit balances below to compare Snowball and Avalanche payoff timelines."
+            />
+          )}
+        </Panel>
+      </div>
+
+      {/* Payoff Sequence Table */}
+      {activeResult.payoffOrder.length > 0 && (
+        <Panel
+          title={`Payoff Order — ${selectedStrategy === 'avalanche' ? 'Debt Avalanche (Highest APR First)' : 'Debt Snowball (Lowest Balance First)'}`}
+          subtitle="Estimated account payoff milestones using rollover budget"
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#EAE4F3] text-[11px] font-medium text-[#81798F]">
+                  <th className="py-2 pr-3">Order</th>
+                  <th className="py-2 pr-3">Account</th>
+                  <th className="py-2 pr-3 text-right">Starting Balance</th>
+                  <th className="py-2 pr-3 text-right">APR</th>
+                  <th className="py-2 pr-3 text-right">Payoff Month</th>
+                  <th className="py-2 pr-3 text-right">Estimated Date</th>
+                  <th className="py-2 text-right">Interest Paid</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EAE4F3]">
+                {activeResult.payoffOrder.map((item, idx) => (
+                  <tr key={item.debtId} className="hover:bg-[#FAF8FF]">
+                    <td className="py-2.5 pr-3 font-mono text-[#6D4CC3] font-semibold">#{idx + 1}</td>
+                    <td className="py-2.5 pr-3 font-medium text-[#29243A]">{item.name}</td>
+                    <td className="py-2.5 pr-3 text-right font-mono tabular-nums">
+                      {fmt(item.startingBalance)}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-[#81798F]">
+                      {item.aprPct.toFixed(2)}%
+                    </td>
+                    <td className="py-2.5 pr-3 text-right font-mono tabular-nums">
+                      Month {item.payoffMonth}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-[#2F6441]">
+                      {formatDate(item.payoffDate, prefs.dateFormat)}
+                    </td>
+                    <td className="py-2.5 text-right font-mono tabular-nums text-[#9E3B4F]">
+                      {fmt(item.totalInterestPaid)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
+
+      {/* Manage Debts Table + Form */}
+      <Panel title="Tracked Debts" subtitle="Edit balances, APR, or minimums inline to immediately recalculate strategies">
+        <div className="divide-y divide-[#EAE4F3] mb-5">
+          {debts.map((debt) => (
+            <div key={debt.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="min-w-0">
+                <p className="font-medium text-[#29243A]">{debt.name}</p>
+                <p className="text-[#81798F]">{debt.category}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="text-[11px] text-[#81798F]">
+                  Bal
+                  <input
+                    type="number"
+                    min="0"
+                    className="ml-1.5 w-24 text-right px-2 py-1 border border-[#EAE4F3] rounded-md font-mono text-xs text-[#29243A]"
+                    value={debt.balance}
+                    onChange={(e) =>
+                      updateDebt(debt.id, { balance: Math.max(0, Number(e.target.value) || 0) })
+                    }
+                  />
+                </label>
+                <label className="text-[11px] text-[#81798F]">
+                  APR%
+                  <input
+                    type="number"
+                    min="0"
+                    max="60"
+                    step="0.1"
+                    className="ml-1.5 w-16 text-right px-2 py-1 border border-[#EAE4F3] rounded-md font-mono text-xs text-[#29243A]"
+                    value={debt.aprPct}
+                    onChange={(e) =>
+                      updateDebt(debt.id, { aprPct: Math.max(0, Number(e.target.value) || 0) })
+                    }
+                  />
+                </label>
+                <label className="text-[11px] text-[#81798F]">
+                  Min/mo
+                  <input
+                    type="number"
+                    min="1"
+                    className="ml-1.5 w-20 text-right px-2 py-1 border border-[#EAE4F3] rounded-md font-mono text-xs text-[#29243A]"
+                    value={debt.minimumPayment}
+                    onChange={(e) =>
+                      updateDebt(debt.id, {
+                        minimumPayment: Math.max(1, Number(e.target.value) || 1),
+                      })
+                    }
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => deleteDebt(debt.id)}
+                  aria-label={`Delete ${debt.name}`}
+                  className="p-1 text-[#81798F] hover:text-[#9E3B4F] cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <form onSubmit={handleAddDebt} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 pt-4 border-t border-[#EAE4F3]">
+          <input
+            type="text"
+            className={`${INPUT_CLS} text-xs`}
+            placeholder="Debt name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+          />
+          <input
+            type="text"
+            className={`${INPUT_CLS} text-xs`}
+            placeholder="Category"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          />
+          <input
+            type="number"
+            min="1"
+            step="10"
+            className={`${INPUT_CLS} text-xs font-mono`}
+            placeholder="Balance"
+            value={balance}
+            onChange={(e) => setBalance(e.target.value)}
+            required
+          />
+          <input
+            type="number"
+            min="0"
+            max="60"
+            step="0.1"
+            className={`${INPUT_CLS} text-xs font-mono`}
+            placeholder="APR %"
+            value={aprPct}
+            onChange={(e) => setAprPct(e.target.value)}
+            required
+          />
+          <input
+            type="number"
+            min="1"
+            step="5"
+            className={`${INPUT_CLS} text-xs font-mono`}
+            placeholder="Min payment"
+            value={minPay}
+            onChange={(e) => setMinPay(e.target.value)}
+            required
+          />
+          <PrimaryButton type="submit">
+            <Plus className="w-3.5 h-3.5" /> Add Debt
+          </PrimaryButton>
+        </form>
+      </Panel>
+
+      <AssumptionNote>
+        Assumes monthly interest compounding at APR/12, fixed minimum payments, no new charges added to balances, and full payment rollover upon closing each debt.
+      </AssumptionNote>
+    </div>
+  );
+}
