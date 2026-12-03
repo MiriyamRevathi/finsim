@@ -110,3 +110,113 @@ export function InflationLabWorkspace() {
               />
             </Field>
 
+            <div className="pt-3 border-t border-[#EAE4F3]">
+              <p className="text-xs font-semibold text-[#29243A] mb-2">
+                Educational Historical Sample Regimes
+              </p>
+              <div className="space-y-2">
+                {HISTORICAL_SAMPLE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setAnnualInflationPct(preset.avgAnnualRatePct)}
+                    className={`w-full text-left p-2.5 rounded-lg border text-xs transition-colors cursor-pointer ${
+                      Math.abs(annualInflationPct - preset.avgAnnualRatePct) < 0.05
+                        ? 'bg-[#F3E8FF] border-[#7C3AED] text-[#1E1338]'
+                        : 'bg-[#FAF7FF] border-[#E7DCFA] hover:bg-[#F4EEFF] text-[#564873]'
+                    }`}
+                  >
+                    <div className="flex justify-between font-medium text-[#1E1338]">
+                      <span>{preset.label}</span>
+                      <span className="font-mono text-[#7C3AED]">{preset.avgAnnualRatePct.toFixed(1)}%</span>
+                    </div>
+                    <p className="text-[11px] text-[#6B5B8A] mt-0.5">{preset.note}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </Panel>
+
+        <div className="xl:col-span-8 space-y-6">
+          <Panel
+            title="Nominal vs. Real Savings Growth & Cash Erosion"
+            subtitle="Illustrates divergence between nominal balances, real invested wealth, and uninvested cash purchasing power"
+          >
+            <LineAreaChart
+              labels={result.yearlySchedule.map((p) => `Y${p.year}`)}
+              series={[
+                {
+                  id: 'nom',
+                  label: 'Nominal Invested Value',
+                  color: '#7C3AED',
+                  values: result.yearlySchedule.map((p) => p.nominalSavingsValue),
+                  fillArea: true,
+                },
+                {
+                  id: 'real',
+                  label: 'Real Invested Value (Today’s $)',
+                  color: '#10B981',
+                  values: result.yearlySchedule.map((p) => p.realSavingsValue),
+                },
+                {
+                  id: 'cash',
+                  label: 'Uninvested Cash Purchasing Power',
+                  color: '#F43F5E',
+                  values: result.yearlySchedule.map((p) => p.purchasingPowerOfCash),
+                  dashed: true,
+                },
+              ]}
+              formatY={(v) => fmt(v, true)}
+              formatTooltip={(v) => fmt(v)}
+            />
+          </Panel>
+
+          <Panel
+            title="Future Expense Escalation Schedule"
+            subtitle={`How an annual or one-time cost of ${fmt(amountToday)} scales under ${annualInflationPct.toFixed(1)}% annual inflation`}
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#EAE4F3] text-[11px] font-medium text-[#81798F]">
+                    <th className="py-2 pr-3">Year</th>
+                    <th className="py-2 pr-3 text-right">Cumulative Inflation</th>
+                    <th className="py-2 pr-3 text-right">Future Expense Equivalent</th>
+                    <th className="py-2 pr-3 text-right">Cash Real Value</th>
+                    <th className="py-2 text-right">Invested Real Value</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EAE4F3] font-mono tabular-nums">
+                  {result.yearlySchedule
+                    .filter((pt) => pt.year === 0 || pt.year % Math.max(1, Math.floor(years / 6)) === 0 || pt.year === years)
+                    .map((pt) => (
+                      <tr key={pt.year} className="hover:bg-[#FAF8FF]">
+                        <td className="py-2 pr-3 font-sans font-medium text-[#29243A]">Year {pt.year}</td>
+                        <td className="py-2 pr-3 text-right text-[#8A5A12]">
+                          +{pt.cumulativeInflationPct.toFixed(1)}%
+                        </td>
+                        <td className="py-2 pr-3 text-right text-[#29243A]">
+                          {fmt(pt.futureEquivalentExpense)}
+                        </td>
+                        <td className="py-2 pr-3 text-right text-[#9E3B4F]">
+                          {fmt(pt.purchasingPowerOfCash)}
+                        </td>
+                        <td className="py-2 text-right font-medium text-[#2F6441]">
+                          {fmt(pt.realSavingsValue)}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+        </div>
+      </div>
+
+      <AssumptionNote title="Historical Sample Notice">
+        The historical inflation presets above are illustrative local educational benchmarks and are NOT live economic statistics or current CPI releases. Formula applied: {result.formulaLabel}.
+      </AssumptionNote>
+    </div>
+  );
+}
