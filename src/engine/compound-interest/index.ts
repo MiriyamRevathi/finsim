@@ -90,3 +90,95 @@ export function calculateCompoundInterest(
       for (let m = 1; m <= totalMonths; m++) {
         const monthsInvested = timing === 'beginning' ? totalMonths - m + 1 : totalMonths - m;
         contribInterest = contribInterest.plus(C.times(r).times(d(monthsInvested).div(12)));
+      }
+      const contribFV = C.times(totalMonths).plus(contribInterest);
+      const balance = principalFV.plus(contribFV);
+      return { balance, totalContrib, interest: balance.minus(totalContrib) };
+    }
+
+    const nDec = d(n);
+    const ratePerComp = r.div(nDec);
+    const principalFV = P.times(d(1).plus(ratePerComp).pow(nDec.times(tDec)));
+
+    let contribFV = d(0);
+    if (C.gt(0) && totalMonths > 0) {
+      if (r.isZero()) {
+        contribFV = C.times(totalMonths);
+      } else {
+        // Exact effective monthly rate equivalent to nominal r compounded n times/yr
+        const effMonthly = d(1).plus(ratePerComp).pow(nDec.div(12)).minus(1);
+        const factor = d(1).plus(effMonthly).pow(totalMonths).minus(1).div(effMonthly);
+        contribFV = C.times(factor);
+        if (timing === 'beginning') {
+          contribFV = contribFV.times(d(1).plus(effMonthly));
+        }
+      }
+    }
+
+    const balance = principalFV.plus(contribFV);
+    return { balance, totalContrib, interest: balance.minus(totalContrib) };
+  };
+
+  const yearlySchedule: CompoundYearPoint[] = [];
+  for (let y = 0; y <= totalYears; y++) {
+    const pt = computeAtTime(y);
+    yearlySchedule.push({
+      year: y,
+      totalContributions: roundMoney(pt.totalContrib),
+      interestEarned: roundMoney(pt.interest),
+      balance: roundMoney(pt.balance),
+    });
+  }
+
+  const finalPoint = fractionalYear > 0 ? computeAtTime(input.years) : computeAtTime(totalYears);
+
+  const effectiveAnnualRatePct =
+    input.compounding === 'simple'
+      ? roundRate(input.annualRatePct, 4)
+      : roundRate(d(1).plus(r.div(n)).pow(n).minus(1).times(100), 4);
+
+  const formulaLabel =
+    input.compounding === 'simple'
+      ? 'FV = P(1 + r·t)'
+      : `FV = P(1 + r/${n})^(${n}·t)`;
+
+  const assumptions =
+    input.compounding === 'simple'
+      ? `Simple interest applied linearly to principal${monthlyContrib > 0 ? ` and each ${timing}-of-month contribution` : ''}.`
+      : `Compounded ${input.compounding} (n=${n}/yr)${monthlyContrib > 0 ? ` with ${timing}-of-month contributions using exact equivalent monthly rate` : ''}.`;
+
+  return {
+    mode: input.compounding,
+    periodsPerYear: n,
+    futureValue: roundMoney(finalPoint.balance),
+    totalPrincipalAndContributions: roundMoney(finalPoint.totalContrib),
+    totalInterest: roundMoney(finalPoint.interest),
+    effectiveAnnualRatePct,
+    formulaLabel,
+    assumptions,
+    yearlySchedule,
+  };
+}
+
+/**
+ * Compares Simple, Annual, Quarterly, Monthly, and Daily compounding side by side.
+ */
+export function compareAllCompoundingModes(
+  principal: number,
+  annualRatePct: number,
+  years: number,
+  monthlyContribution = 0,
+  contributionTiming: ContributionTiming = 'end'
+): CompoundInterestResult[] {
+  const modes: CompoundingMode[] = ['simple', 'annually', 'quarterly', 'monthly', 'daily'];
+  return modes.map((compounding) =>
+    calculateCompoundInterest({
+      principal,
+      annualRatePct,
+      years,
+      compounding,
+      monthlyContribution,
+      contributionTiming,
+    })
+  );
+}
