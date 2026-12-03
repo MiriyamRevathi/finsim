@@ -179,3 +179,180 @@ describe('Loan EMI, Zero-Interest Boundary & Extra Repayments', () => {
     const emi = computePeriodicPayment(200000, 6, 360, 12);
     expect(emi).toBe(1199.1);
 
+    const res = calculateLoanAmortization({
+      principal: 200000,
+      annualRatePct: 6,
+      termYears: 30,
+      frequency: 'monthly',
+    });
+    expect(res.schedule[0].interestPaid).toBe(1000);
+    expect(res.schedule[0].principalPaid).toBe(199.1);
+    expect(res.schedule[res.schedule.length - 1].endingBalance).toBe(0);
+  });
+
+  it('handles 0% zero-interest loan accurately without division by zero', () => {
+    const res = calculateLoanAmortization({
+      principal: 12000,
+      annualRatePct: 0,
+      termYears: 2,
+      frequency: 'monthly',
+    });
+    expect(res.periodicPayment).toBe(500);
+    expect(res.totalInterestActual).toBe(0);
+    expect(res.actualPeriods).toBe(24);
+    expect(res.schedule[23].endingBalance).toBe(0);
+  });
+
+  it('quantifies interest and periods saved from extra periodic and lump-sum payments', () => {
+    const res = calculateLoanAmortization({
+      principal: 200000,
+      annualRatePct: 6,
+      termYears: 30,
+      frequency: 'monthly',
+      extraPeriodicPayment: 200,
+      lumpSumPayment: 5000,
+      lumpSumPeriod: 12,
+    });
+    expect(res.interestSaved).toBeGreaterThan(70000);
+    expect(res.periodsSaved).toBeGreaterThan(90);
+    expect(res.schedule[res.schedule.length - 1].endingBalance).toBe(0);
+  });
+});
+
+describe('Debt Snowball vs. Debt Avalanche', () => {
+  it('demonstrates Avalanche pays strictly less interest than Snowball when large debt has higher APR', () => {
+    const debts: DebtItem[] = [
+      { id: 'd1', name: 'Small Low-APR Loan', balance: 2500, aprPct: 5.0, minimumPayment: 100, category: 'Personal' },
+      { id: 'd2', name: 'Large High-APR Card', balance: 8000, aprPct: 22.0, minimumPayment: 220, category: 'Credit Card' },
+    ];
+    const comp = compareDebtStrategies(debts, 300, '2026-11-01');
+    expect(comp.avalanche.totalInterestPaid).toBeLessThan(comp.snowball.totalInterestPaid);
+    expect(comp.avalancheInterestSavingsVsSnowball).toBeGreaterThan(0);
+    // Snowball pays off smaller balance first
+    expect(comp.snowball.payoffOrder[0].debtId).toBe('d1');
+    // Avalanche pays off high-APR balance first
+    expect(comp.avalanche.payoffOrder[0].debtId).toBe('d2');
+  });
+});
+
+describe('Portfolio Expected Return, Volatility & Diversification', () => {
+  it('computes exact weighted return and sub-additive covariance volatility', () => {
+    const pf: SavedPortfolio = {
+      id: 'pf_test',
+      name: 'Two-Asset Test',
+      description: '',
+      initialCapital: 100000,
+      horizonYears: 10,
+      rebalanceAnnually: true,
+      assets: [
+        { id: 'a', symbol: 'A', name: 'Asset A', assetClass: 'Eq', weightPct: 50, expectedReturnPct: 10, volatilityPct: 16 },
+        { id: 'b', symbol: 'B', name: 'Asset B', assetClass: 'Eq', weightPct: 50, expectedReturnPct: 6, volatilityPct: 16 },
+      ],
+      correlations: { 'a:b': 0.2 },
+    };
+    const res = analyzePortfolio(pf);
+    expect(res.expectedAnnualReturnPct).toBe(8);
+    // sqrt(0.25*0.0256 + 0.25*0.0256 + 2*0.25*0.2*0.0256) = sqrt(0.01536) = 12.3935%
+    expect(Math.abs(res.annualVolatilityPct - 12.394)).toBeLessThan(0.01);
+    expect(res.diversificationRatio).toBeGreaterThan(1.2);
+
+    const normalized = normalizeAssetWeights([
+      { ...pf.assets[0], weightPct: 30 },
+      { ...pf.assets[1], weightPct: 30 },
+    ]);
+    expect(normalized[0].weightPct + normalized[1].weightPct).toBe(100);
+  });
+});
+
+describe('Monte Carlo Reproducibility & Percentiles', () => {
+  it('produces bit-identical results for identical seeds and monotonic percentiles', () => {
+    const cfg = {
+      simulations: 400,
+      horizonYears: 15,
+      initialValue: 50000,
+      monthlyContribution: 500,
+      expectedReturnPct: 7,
+      volatilityPct: 15,
+      inflationPct: 2.5,
+      targetAmount: 300000,
+      seed: 12345678,
+      annualWithdrawalStartYear: null,
+      annualWithdrawalAmount: 0,
+    };
+    const run1 = runMonteCarloSimulation(cfg);
+    const run2 = runMonteCarloSimulation(cfg);
+    const run3 = runMonteCarloSimulation({ ...cfg, seed: 87654321 });
+
+    expect(run1.medianNominal).toBe(run2.medianNominal);
+    expect(run1.p10Nominal).toBe(run2.p10Nominal);
+    expect(run1.p90Nominal).toBe(run2.p90Nominal);
+    expect(run1.probabilityOfTargetPct).toBe(run2.probabilityOfTargetPct);
+    expect(run1.medianNominal).not.toBe(run3.medianNominal);
+
+    expect(run1.worstOutcome).toBeLessThanOrEqual(run1.p10Nominal);
+    expect(run1.p10Nominal).toBeLessThanOrEqual(run1.p25Nominal);
+    expect(run1.p25Nominal).toBeLessThanOrEqual(run1.medianNominal);
+    expect(run1.medianNominal).toBeLessThanOrEqual(run1.p75Nominal);
+    expect(run1.p75Nominal).toBeLessThanOrEqual(run1.p90Nominal);
+    expect(run1.p90Nominal).toBeLessThanOrEqual(run1.bestOutcome);
+  });
+
+  it('computes exact linear-interpolated percentiles', () => {
+    expect(computePercentile([10, 20, 30, 40, 50], 0.5)).toBe(30);
+    expect(computePercentile([10, 20, 30, 40, 50], 0.25)).toBe(20);
+    expect(computePercentile([10, 20, 30, 40, 50], 0.9)).toBe(46);
+  });
+});
+
+describe('Inflation, Retirement & Savings Goals', () => {
+  it('computes exact Fisher real return', () => {
+    // (1.08 / 1.04) - 1 = 0.0384615... -> 3.8462%
+    expect(calculateRealReturnPct(8, 4)).toBeCloseTo(3.8462, 3);
+    const inf = analyzeInflation({
+      amountToday: 10000,
+      annualInflationPct: 3,
+      nominalReturnPct: 7,
+      years: 10,
+    });
+    expect(inf.purchasingPowerAtEnd).toBeLessThan(10000);
+    expect(inf.futureExpenseAtEnd).toBeGreaterThan(13000);
+  });
+
+  it('projects retirement corpus, required monthly savings, and timeline', () => {
+    const ret = calculateRetirementPlan({
+      currentAge: 35,
+      targetRetirementAge: 65,
+      currentSavings: 50000,
+      monthlyContribution: 1000,
+      preRetirementReturnPct: 7,
+      postRetirementReturnPct: 4.5,
+      inflationPct: 2.5,
+      monthlyExpensesToday: 4000,
+      retirementDurationYears: 30,
+    });
+    expect(ret.yearsToRetirement).toBe(30);
+    expect(ret.projectedCorpusNominal).toBeGreaterThan(ret.projectedCorpusReal);
+    expect(ret.timeline[0].age).toBe(35);
+    expect(ret.timeline[ret.timeline.length - 1].age).toBe(95);
+  });
+
+  it('evaluates savings goal completion date and required monthly contribution', () => {
+    const goalEval = evaluateSavingsGoal(
+      {
+        id: 'g1',
+        name: 'Emergency',
+        category: 'emergency',
+        targetAmount: 12000,
+        currentAmount: 6000,
+        monthlyContribution: 500,
+        expectedAnnualYieldPct: 0,
+        deadline: '2027-11-26',
+      },
+      '2026-11-26'
+    );
+    expect(goalEval.progressPct).toBe(50);
+    expect(goalEval.projectedMonthsToComplete).toBe(12);
+    expect(goalEval.onTrackForDeadline).toBe(true);
+    expect(goalEval.requiredMonthlyForDeadline).toBe(500);
+  });
+});
