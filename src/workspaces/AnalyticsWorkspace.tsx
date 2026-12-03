@@ -130,3 +130,131 @@ export function AnalyticsWorkspace() {
       {/* Row 2: Savings Rate Trend + Net Worth Trend */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <Panel
+          title="Monthly Savings Rate Trend (%)"
+          subtitle="Percentage of monthly income retained after expenses"
+        >
+          {analytics.monthlySeries.length >= 2 ? (
+            <LineAreaChart
+              labels={analytics.monthlySeries.map((m) => m.monthKey)}
+              series={[
+                {
+                  id: 'sr',
+                  label: 'Savings Rate (%)',
+                  color: '#D946EF',
+                  values: analytics.monthlySeries.map((m) => m.savingsRatePct),
+                  fillArea: true,
+                },
+              ]}
+              height={230}
+              formatY={(v) => `${v.toFixed(0)}%`}
+              formatTooltip={(v) => `${v.toFixed(1)}%`}
+            />
+          ) : (
+            <EmptyState
+              title="Need at least two months of transactions"
+              description="Log transactions across multiple months to chart savings rate momentum."
+            />
+          )}
+        </Panel>
+
+        <Panel
+          title="Net Worth Trajectory"
+          subtitle="Historical balance sheet snapshots"
+        >
+          {analytics.netWorthTrend.length >= 2 ? (
+            <LineAreaChart
+              labels={analytics.netWorthTrend.map((h) => h.date.slice(0, 7))}
+              series={[
+                {
+                  id: 'nw',
+                  label: 'Net Worth',
+                  color: '#7C3AED',
+                  values: analytics.netWorthTrend.map((h) => h.netWorth),
+                  fillArea: true,
+                },
+              ]}
+              height={230}
+              formatY={(v) => fmt(v, true)}
+              formatTooltip={(v) => fmt(v)}
+            />
+          ) : (
+            <EmptyState
+              title="Need at least two net worth snapshots"
+              description="Record balance sheet snapshots in the Net Worth Tracker."
+            />
+          )}
+        </Panel>
+      </div>
+
+      {/* Row 3: Investment Projection & Debt Reduction Trajectory */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <Panel
+          title="Active Investment Model Projection"
+          subtitle={`Hypothetical ${investmentConfig.durationYears}-year model (${investmentConfig.expectedAnnualReturnPct}% gross, ${investmentConfig.inflationPct}% inflation)`}
+        >
+          <LineAreaChart
+            labels={investmentProjection.yearlyBreakdown.map((p) => `Y${p.year}`)}
+            series={[
+              {
+                id: 'nom',
+                label: 'Nominal Projected Value',
+                color: '#7C3AED',
+                values: investmentProjection.yearlyBreakdown.map((p) => p.nominalValue),
+                fillArea: true,
+              },
+              {
+                id: 'real',
+                label: 'Real Value (Today’s $)',
+                color: '#10B981',
+                values: investmentProjection.yearlyBreakdown.map((p) => p.realValue),
+              },
+            ]}
+            height={220}
+            formatY={(v) => fmt(v, true)}
+            formatTooltip={(v) => fmt(v)}
+          />
+        </Panel>
+
+        <Panel
+          title="Debt Reduction Forecast (Avalanche +$200/mo)"
+          subtitle={
+            debts.length > 0
+              ? `Projected debt-free in ${debtComparison.avalanche.totalMonths} months · Interest ${fmt(debtComparison.avalanche.totalInterestPaid)}`
+              : 'No active debts recorded'
+          }
+        >
+          {debts.length > 0 ? (
+            <LineAreaChart
+              labels={debtComparison.avalanche.monthlyTimeline
+                .filter((_, idx, arr) => arr.length <= 24 || idx % Math.ceil(arr.length / 20) === 0 || idx === arr.length - 1)
+                .map((p) => `M${p.month}`)}
+              series={[
+                {
+                  id: 'debt',
+                  label: 'Remaining Debt Balance',
+                  color: '#F43F5E',
+                  values: debtComparison.avalanche.monthlyTimeline
+                    .filter((_, idx, arr) => arr.length <= 24 || idx % Math.ceil(arr.length / 20) === 0 || idx === arr.length - 1)
+                    .map((p) => p.totalRemainingBalance),
+                  fillArea: true,
+                },
+              ]}
+              height={220}
+              formatY={(v) => fmt(v, true)}
+              formatTooltip={(v) => fmt(v)}
+            />
+          ) : (
+            <EmptyState
+              title="Debt-free ledger"
+              description="Add debts in Debt Management Studio to project payoff curves here."
+            />
+          )}
+        </Panel>
+      </div>
+
+      <AssumptionNote>
+        Historical charts (Income, Expenses, Spending, Net Worth) derive exclusively from your local records. Forward-looking charts (Investment Projection and Debt Reduction) reflect your saved simulation parameters.
+      </AssumptionNote>
+    </div>
+  );
+}
