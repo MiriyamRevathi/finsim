@@ -94,3 +94,101 @@ export function analyzePortfolio(portfolio: SavedPortfolio): PortfolioAnalysisRe
   let hhiDec = d(0);
 
   for (let i = 0; i < assets.length; i++) {
+    const wi = weights[i];
+    expectedReturnDec = expectedReturnDec.plus(wi.times(d(assets[i].expectedReturnPct).div(100)));
+    weightedVolDec = weightedVolDec.plus(wi.times(d(assets[i].volatilityPct).div(100)));
+    hhiDec = hhiDec.plus(wi.pow(2));
+  }
+
+  let varianceDec = d(0);
+  for (let i = 0; i < assets.length; i++) {
+    const wi = weights[i];
+    const si = d(assets[i].volatilityPct).div(100);
+    for (let j = 0; j < assets.length; j++) {
+      const wj = weights[j];
+      const sj = d(assets[j].volatilityPct).div(100);
+      const rho = d(getPairCorrelation(portfolio.correlations, assets[i].id, assets[j].id));
+      varianceDec = varianceDec.plus(wi.times(wj).times(si).times(sj).times(rho));
+    }
+  }
+
+  // Clamp tiny negative floating/non-PSD edge cases safely to 0
+  const safeVariance = varianceDec.lt(0) ? d(0) : varianceDec;
+  const volDec = safeVariance.sqrt();
+  const divRatio = volDec.gt(0) ? weightedVolDec.div(volDec) : d(1);
+  const effN = hhiDec.gt(0) ? d(1).div(hhiDec) : d(0);
+  const retToVol = volDec.gt(0) ? expectedReturnDec.div(volDec) : d(0);
+
+  // Deterministic multi-year projection comparing annual rebalancing vs buy-and-hold drift
+  const capital = d(Math.max(0, portfolio.initialCapital));
+  const horizon = Math.max(1, Math.min(60, Math.round(portfolio.horizonYears)));
+  let rebalBal = capital;
+  const assetBuckets = assets.map((a, idx) => ({
+    asset: a,
+    initialWeight: weights[idx],
+    balance: capital.times(weights[idx]),
+  }));
+
+  const projection: PortfolioProjectionPoint[] = [
+    {
+      year: 0,
+      rebalancedValue: roundMoney(capital),
+      driftingValue: roundMoney(capital),
+      conservativeBand: roundMoney(capital),
+      optimisticBand: roundMoney(capital),
+    },
+  ];
+
+  // Geometric mean drift approximation for ±1 std dev log-normal analytical cone
+  const mu = expectedReturnDec.toNumber();
+  const sigma = volDec.toNumber();
+
+  for (let y = 1; y <= horizon; y++) {
+    rebalBal = rebalBal.times(d(1).plus(expectedReturnDec));
+    let driftTotal = d(0);
+    for (const bucket of assetBuckets) {
+      bucket.balance = bucket.balance.times(d(1).plus(d(bucket.asset.expectedReturnPct).div(100)));
+      driftTotal = driftTotal.plus(bucket.balance);
+    }
+
+    const medianDrift = Math.log(Math.max(0.01, 1 + mu)) - 0.5 * sigma * sigma;
+    const baseNum = capital.toNumber();
+    const conservative = baseNum * Math.exp(medianDrift * y - sigma * Math.sqrt(y));
+    const optimistic = baseNum * Math.exp(medianDrift * y + sigma * Math.sqrt(y));
+
+    projection.push({
+      year: y,
+      rebalancedValue: roundMoney(rebalBal),
+      driftingValue: roundMoney(driftTotal),
+      conservativeBand: roundMoney(Math.max(0, conservative)),
+      optimisticBand: roundMoney(Math.max(0, optimistic)),
+    });
+  }
+
+  const finalDriftTotal = assetBuckets.reduce((acc, b) => acc.plus(b.balance), d(0));
+  const endingWeightsIfDrifting = assetBuckets.map((b) => ({
+    symbol: b.asset.symbol,
+    name: b.asset.name,
+    initialWeightPct: roundMoney(b.initialWeight.times(100), 2),
+    driftedWeightPct: finalDriftTotal.gt(0) ? roundMoney(b.balance.div(finalDriftTotal).times(100), 2) : 0,
+  }));
+
+  const lastPt = projection[projection.length - 1];
+
+  return {
+    totalWeightPct,
+    isWeightNormalized,
+    expectedAnnualReturnPct: roundRate(expectedReturnDec.times(100), 3),
+    annualVolatilityPct: roundRate(volDec.times(100), 3),
+    weightedAvgVolatilityPct: roundRate(weightedVolDec.times(100), 3),
+    diversificationRatio: roundRate(divRatio, 3),
+    effectiveAssetCount: roundRate(effN, 2),
+    returnToVolatilityRatio: roundRate(retToVol, 3),
+    projectedFinalRebalanced: lastPt.rebalancedValue,
+    projectedFinalDrifting: lastPt.driftingValue,
+    endingWeightsIfDrifting,
+    projection,
+    assumptions:
+      'All returns, volatilities, and pairwise correlations are user-entered hypothetical assumptions. Unspecified asset pairs default to 0.25 correlation. Bands illustrate ±1 standard deviation log-normal dispersion and do not predict future market performance.',
+  };
+}
