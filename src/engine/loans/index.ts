@@ -110,3 +110,115 @@ function buildSchedule(
       basePayment = fullPayoffNeeded;
     }
 
+    let principalFromBase = basePayment.minus(interest);
+    let extra = d(extraPeriodic);
+    if (lumpSum > 0 && period === lumpSumPeriod) {
+      extra = extra.plus(lumpSum);
+    }
+
+    const remainingAfterBase = begBal.minus(principalFromBase);
+    if (extra.gt(remainingAfterBase)) {
+      extra = remainingAfterBase.gt(0) ? remainingAfterBase : d(0);
+    }
+
+    const principalPaid = principalFromBase.plus(extra);
+    const totalPayment = interest.plus(principalPaid);
+    balance = begBal.minus(principalPaid);
+    if (balance.lt(0.005)) {
+      balance = d(0);
+    }
+
+    cumInterest = cumInterest.plus(interest);
+    cumPrincipal = cumPrincipal.plus(principalPaid);
+
+    rows.push({
+      period,
+      year: Math.ceil(period / periodsPerYear),
+      beginningBalance: roundMoney(begBal),
+      scheduledPayment: roundMoney(basePayment),
+      extraPayment: roundMoney(extra),
+      totalPayment: roundMoney(totalPayment),
+      principalPaid: roundMoney(principalPaid),
+      interestPaid: roundMoney(interest),
+      endingBalance: roundMoney(balance),
+      cumulativeInterest: roundMoney(cumInterest),
+      cumulativePrincipal: roundMoney(cumPrincipal),
+    });
+  }
+
+  return rows;
+}
+
+export function calculateLoanAmortization(input: LoanInput): LoanCalculationResult {
+  assertRange('Principal', input.principal, 0, 1e12);
+  assertRange('Annual rate (%)', input.annualRatePct, 0, 100);
+  assertRange('Term (years)', input.termYears, 0.25, 60);
+
+  const periodsPerYear = getLoanPeriodsPerYear(input.frequency);
+  const scheduledPeriods = Math.max(1, Math.round(input.termYears * periodsPerYear));
+  const periodicPayment = computePeriodicPayment(
+    input.principal,
+    input.annualRatePct,
+    scheduledPeriods,
+    periodsPerYear
+  );
+
+  const extraPeriodic = Math.max(0, input.extraPeriodicPayment ?? 0);
+  const lumpSum = Math.max(0, input.lumpSumPayment ?? 0);
+  const lumpSumPeriod = Math.max(1, Math.round(input.lumpSumPeriod ?? 1));
+
+  const baselineSchedule = buildSchedule(
+    input.principal,
+    input.annualRatePct,
+    scheduledPeriods,
+    periodsPerYear,
+    periodicPayment,
+    0,
+    0,
+    1
+  );
+
+  const hasExtra = extraPeriodic > 0 || lumpSum > 0;
+  const actualSchedule = hasExtra
+    ? buildSchedule(
+        input.principal,
+        input.annualRatePct,
+        scheduledPeriods,
+        periodsPerYear,
+        periodicPayment,
+        extraPeriodic,
+        lumpSum,
+        lumpSumPeriod
+      )
+    : baselineSchedule;
+
+  const baseLast = baselineSchedule[baselineSchedule.length - 1];
+  const actLast = actualSchedule[actualSchedule.length - 1];
+
+  const totalInterestScheduled = baseLast ? baseLast.cumulativeInterest : 0;
+  const totalInterestActual = actLast ? actLast.cumulativeInterest : 0;
+  const totalRepaymentScheduled = roundMoney(d(input.principal).plus(totalInterestScheduled));
+  const totalRepaymentActual = roundMoney(d(input.principal).plus(totalInterestActual));
+  const interestSaved = roundMoney(d(totalInterestScheduled).minus(totalInterestActual));
+  const periodsSaved = Math.max(0, baselineSchedule.length - actualSchedule.length);
+  const yearsSaved = roundMoney(d(periodsSaved).div(periodsPerYear), 2);
+
+  return {
+    periodicPayment,
+    periodsPerYear,
+    scheduledPeriods: baselineSchedule.length,
+    actualPeriods: actualSchedule.length,
+    totalInterestScheduled,
+    totalInterestActual,
+    totalRepaymentScheduled,
+    totalRepaymentActual,
+    interestSaved,
+    periodsSaved,
+    yearsSaved,
+    schedule: actualSchedule,
+    formulaLabel:
+      input.annualRatePct === 0
+        ? 'EMI = P / n (0% interest)'
+        : 'EMI = P × i × (1+i)^n / ((1+i)^n - 1)',
+  };
+}
