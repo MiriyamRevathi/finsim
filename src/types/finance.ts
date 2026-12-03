@@ -122,3 +122,123 @@ export interface SavedLoanModel {
 export interface DebtItem {
   id: string;
   name: string;
+  balance: number;
+  aprPct: number;
+  minimumPayment: number;
+  category: string;
+}
+
+export interface PortfolioAsset {
+  id: string;
+  symbol: string;
+  name: string;
+  assetClass: string;
+  weightPct: number; // 0 to 100
+  expectedReturnPct: number;
+  volatilityPct: number;
+}
+
+export interface SavedPortfolio {
+  id: string;
+  name: string;
+  description: string;
+  initialCapital: number;
+  horizonYears: number;
+  rebalanceAnnually: boolean;
+  assets: PortfolioAsset[];
+  /** Upper-triangular or full correlation map keyed by `${idA}:${idB}` */
+  correlations: Record<string, number>;
+}
+
+export interface FinancialScenario {
+  id: string;
+  name: string;
+  description: string;
+  monthlyIncome: number;
+  monthlyExpenses: number;
+  initialInvestments: number;
+  monthlyContribution: number;
+  expectedReturnPct: number;
+  inflationPct: number;
+  horizonYears: number;
+  retirementAge: number;
+  currentAge: number;
+}
+
+export interface MonteCarloConfig {
+  simulations: number;
+  horizonYears: number;
+  initialValue: number;
+  monthlyContribution: number;
+  expectedReturnPct: number;
+  volatilityPct: number;
+  inflationPct: number;
+  targetAmount: number;
+  seed: number;
+  annualWithdrawalStartYear: number | null;
+  annualWithdrawalAmount: number;
+}
+
+export interface InvestmentConfig {
+  initialInvestment: number;
+  contributionAmount: number;
+  contributionFrequency: 'monthly' | 'quarterly' | 'annually';
+  compoundingFrequency: 'annually' | 'quarterly' | 'monthly' | 'daily';
+  durationYears: number;
+  expectedAnnualReturnPct: number;
+  annualFeePct: number;
+  inflationPct: number;
+}
+
+export interface RetirementConfig {
+  currentAge: number;
+  targetRetirementAge: number;
+  currentSavings: number;
+  monthlyContribution: number;
+  preRetirementReturnPct: number;
+  postRetirementReturnPct: number;
+  inflationPct: number;
+  monthlyExpensesToday: number;
+  retirementDurationYears: number;
+}
+
+export type DateFormatOption = 'YYYY-MM-DD' | 'MM/DD/YYYY' | 'DD/MM/YYYY';
+
+export interface UserPreferences {
+  currencyCode: string;
+  currencySymbol: string;
+  locale: string;
+  dateFormat: DateFormatOption;
+  defaultInflationPct: number;
+  defaultExpectedReturnPct: number;
+  isSampleDataActive: boolean;
+  customCategories: string[];
+}
+
+export interface QuizProgress {
+  moduleId: string;
+  score: number;
+  total: number;
+  completedAt: string;
+}
+
+export interface FinSimStateSnapshot {
+  schemaVersion: number;
+  exportedAt: string;
+  transactions: Transaction[];
+  recurring: RecurringItem[];
+  budgets: BudgetItem[];
+  assets: AssetItem[];
+  liabilities: LiabilityItem[];
+  netWorthHistory: NetWorthSnapshot[];
+  savingsGoals: SavingsGoal[];
+  loans: SavedLoanModel[];
+  debts: DebtItem[];
+  portfolios: SavedPortfolio[];
+  scenarios: FinancialScenario[];
+  investmentConfig: InvestmentConfig;
+  monteCarloConfig: MonteCarloConfig;
+  retirementConfig: RetirementConfig;
+  preferences: UserPreferences;
+  quizProgress: Record<string, QuizProgress>;
+}
