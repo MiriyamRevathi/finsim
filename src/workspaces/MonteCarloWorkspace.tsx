@@ -210,3 +210,211 @@ export function MonteCarloWorkspace() {
                   step="100"
                   className={`${INPUT_CLS} font-mono text-xs`}
                   value={config.monthlyContribution}
+                  onChange={(e) => setNum('monthlyContribution', e.target.value, 0, 1e8)}
+                />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Expected Return (%)">
+                <input
+                  type="number"
+                  min="-10"
+                  max="25"
+                  step="0.2"
+                  className={`${INPUT_CLS} font-mono text-xs`}
+                  value={config.expectedReturnPct}
+                  onChange={(e) => setNum('expectedReturnPct', e.target.value, -10, 25)}
+                />
+              </Field>
+              <Field label="Annual Volatility (%)">
+                <input
+                  type="number"
+                  min="0"
+                  max="60"
+                  step="0.5"
+                  className={`${INPUT_CLS} font-mono text-xs`}
+                  value={config.volatilityPct}
+                  onChange={(e) => setNum('volatilityPct', e.target.value, 0, 60)}
+                />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Inflation (%)">
+                <input
+                  type="number"
+                  min="0"
+                  max="15"
+                  step="0.1"
+                  className={`${INPUT_CLS} font-mono text-xs`}
+                  value={config.inflationPct}
+                  onChange={(e) => setNum('inflationPct', e.target.value, 0, 15)}
+                />
+              </Field>
+              <Field label={`Target Wealth (${prefs.currencySymbol})`}>
+                <input
+                  type="number"
+                  min="0"
+                  step="10000"
+                  className={`${INPUT_CLS} font-mono text-xs`}
+                  value={config.targetAmount}
+                  onChange={(e) => setNum('targetAmount', e.target.value, 0, 1e11)}
+                />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Withdrawal Start Year" hint="optional">
+                <input
+                  type="number"
+                  min="1"
+                  max={config.horizonYears}
+                  placeholder="None"
+                  className={`${INPUT_CLS} font-mono text-xs`}
+                  value={config.annualWithdrawalStartYear ?? ''}
+                  onChange={(e) =>
+                    updateConfig({
+                      annualWithdrawalStartYear: e.target.value ? Math.max(1, Number(e.target.value)) : null,
+                    })
+                  }
+                />
+              </Field>
+              <Field label={`Annual Withdrawal (${prefs.currencySymbol})`}>
+                <input
+                  type="number"
+                  min="0"
+                  step="1000"
+                  className={`${INPUT_CLS} font-mono text-xs`}
+                  value={config.annualWithdrawalAmount}
+                  onChange={(e) => setNum('annualWithdrawalAmount', e.target.value, 0, 1e8)}
+                />
+              </Field>
+            </div>
+
+            <Field label="Reproducible PRNG Seed (Mulberry32)">
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  className={`${INPUT_CLS} font-mono text-xs`}
+                  value={config.seed}
+                  onChange={(e) => updateConfig({ seed: Math.trunc(Number(e.target.value) || 1) })}
+                />
+                <SecondaryButton
+                  onClick={() => {
+                    const nextSeed = Math.floor(100000 + Math.random() * 90000000);
+                    const nextCfg = { ...config, seed: nextSeed };
+                    updateConfig({ seed: nextSeed });
+                    executeSimulation(nextCfg);
+                  }}
+                >
+                  <Dices className="w-3.5 h-3.5" /> New Seed
+                </SecondaryButton>
+              </div>
+            </Field>
+
+            {errorMsg && <p className="text-xs text-[#9E3B4F]">{errorMsg}</p>}
+
+            <PrimaryButton
+              className="w-full"
+              disabled={running}
+              onClick={() => executeSimulation(config)}
+            >
+              <Play className="w-3.5 h-3.5" />
+              {running ? 'Running Simulation...' : `Run ${config.simulations.toLocaleString()} Simulations`}
+            </PrimaryButton>
+          </div>
+        </Panel>
+
+        {/* Fan Chart & Histogram */}
+        <div className="xl:col-span-8 space-y-6">
+          <Panel
+            title="Outcome Percentile Fan Chart"
+            subtitle={
+              result
+                ? `${result.simulations.toLocaleString()} stochastic paths computed in ${result.elapsedMs}ms`
+                : 'Preparing simulation...'
+            }
+            action={
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-1.5 text-xs text-[#564D68] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showSamplePaths}
+                    onChange={(e) => setShowSamplePaths(e.target.checked)}
+                    className="accent-[#6D4CC3]"
+                  />
+                  Sample Paths
+                </label>
+                <SegmentedControl
+                  value={displayMode}
+                  onChange={setDisplayMode}
+                  options={[
+                    { value: 'nominal', label: 'Nominal' },
+                    { value: 'real', label: 'Real (Today’s $)' },
+                  ]}
+                />
+              </div>
+            }
+          >
+            {result && (
+              <MonteCarloFanChart
+                percentiles={activePercentiles}
+                samplePaths={displayMode === 'nominal' ? result.samplePaths : []}
+                targetAmount={config.targetAmount}
+                showSamplePaths={showSamplePaths && displayMode === 'nominal'}
+                formatY={(v) => fmt(v, true)}
+              />
+            )}
+          </Panel>
+
+          <Panel
+            title="Terminal Wealth Distribution Histogram"
+            subtitle={
+              result
+                ? `Total contributions: ${fmt(result.totalContributions)} · Paths below total contributions: ${result.probabilityOfShortfallPct.toFixed(1)}%`
+                : ''
+            }
+          >
+            {result && (
+              <HistogramChart
+                bins={result.histogram}
+                targetAmount={config.targetAmount}
+                formatX={(v) => fmt(v, true)}
+              />
+            )}
+          </Panel>
+        </div>
+      </div>
+
+      {/* Percentile Table */}
+      {result && (
+        <Panel
+          title="Terminal Percentile Summary"
+          subtitle="Reproducible quantile boundaries across all simulated runs"
+        >
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-4 text-xs">
+            {[
+              { lbl: 'Worst Run', val: result.worstOutcome },
+              { lbl: 'P10 (Downside)', val: result.p10Nominal },
+              { lbl: 'P25', val: result.p25Nominal },
+              { lbl: 'P50 (Median)', val: result.medianNominal },
+              { lbl: 'P75', val: result.p75Nominal },
+              { lbl: 'P90 (Upside)', val: result.p90Nominal },
+              { lbl: 'Best Run', val: result.bestOutcome },
+            ].map((item) => (
+              <div key={item.lbl} className="bg-[#FAF8FF] border border-[#EAE4F3] rounded-lg p-3">
+                <p className="text-[#81798F]">{item.lbl}</p>
+                <p className="font-mono tabular-nums font-semibold text-sm text-[#29243A] mt-1">
+                  {fmt(item.val, true)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
+
+      {result && <AssumptionNote>{result.assumptions}</AssumptionNote>}
+    </div>
+  );
+}
