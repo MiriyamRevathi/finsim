@@ -185,3 +185,180 @@ export function BudgetWorkspace() {
       </div>
 
       {/* Charts: Budget vs Actual Comparison + Category Breakdown */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <Panel
+          className="xl:col-span-7"
+          title="Budget vs. Actual Spending"
+          subtitle={`Comparing normalized ${viewPeriod} limits against recorded transactions for ${periodKey}`}
+        >
+          {expenseLines.length > 0 ? (
+            <BarComparisonChart
+              items={expenseLines.slice(0, 8).map((l) => ({
+                label: l.budget.category.slice(0, 10),
+                values: [
+                  { name: 'Budget Limit', value: l.normalizedLimit, color: '#C4B5FD' },
+                  {
+                    name: 'Actual Spent',
+                    value: l.actualAmount,
+                    color: l.status === 'over-budget' ? '#F43F5E' : '#7C3AED',
+                  },
+                ],
+              }))}
+              formatY={(v) => fmt(v, true)}
+            />
+          ) : (
+            <EmptyState
+              title="No expense budgets to compare"
+              description="Add expense categories below to visualize budget-versus-actual spending."
+            />
+          )}
+        </Panel>
+
+        <Panel
+          className="xl:col-span-5"
+          title="Planned Expense Allocation"
+          subtitle="Share of budgeted outflows by category"
+        >
+          <DonutAllocationChart
+            slices={expenseLines.map((l, i) => ({
+              label: l.budget.category,
+              value: l.normalizedLimit,
+              color: CHART_PALETTE[i % CHART_PALETTE.length],
+            }))}
+            centerLabel="Total Limit"
+            centerValue={fmt(evaluation.plannedExpenses, true)}
+            formatValue={(v) => fmt(v, true)}
+          />
+        </Panel>
+      </div>
+
+      {/* Category Table & Inline Limit Editing */}
+      <Panel
+        title="Budget Categories & Spending Limits"
+        subtitle="Adjust spending limits or alert thresholds directly; changes autosave locally"
+      >
+        {evaluation.lines.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#EAE4F3] text-[11px] font-medium text-[#81798F]">
+                  <th className="py-2.5 pr-3">Category</th>
+                  <th className="py-2.5 pr-3">Type · Cadence</th>
+                  <th className="py-2.5 pr-3 text-right">Limit ({viewPeriod})</th>
+                  <th className="py-2.5 pr-3 text-right">Actual</th>
+                  <th className="py-2.5 pr-3 text-right">Remaining</th>
+                  <th className="py-2.5 pr-3 text-right">Utilization</th>
+                  <th className="py-2.5 pr-3">Status</th>
+                  <th className="py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EAE4F3] text-xs">
+                {[...incomeLines, ...expenseLines].map((line) => {
+                  const statusText =
+                    line.budget.type === 'income'
+                      ? line.actualAmount >= line.normalizedLimit
+                        ? 'Target met'
+                        : 'Pending'
+                      : line.status === 'over-budget'
+                      ? 'Over budget'
+                      : line.status === 'approaching-limit'
+                      ? `Alert (≥${line.budget.alertThresholdPct}%)`
+                      : 'On track';
+
+                  const statusCls =
+                    line.budget.type === 'income'
+                      ? 'text-[#2F6441]'
+                      : line.status === 'over-budget'
+                      ? 'text-[#9E3B4F] font-medium'
+                      : line.status === 'approaching-limit'
+                      ? 'text-[#8A5A12] font-medium'
+                      : 'text-[#81798F]';
+
+                  return (
+                    <tr key={line.budget.id} className="hover:bg-[#FAF8FF]">
+                      <td className="py-2.5 pr-3 font-medium text-[#29243A]">{line.budget.category}</td>
+                      <td className="py-2.5 pr-3 text-[#81798F] capitalize">
+                        {line.budget.type} · {line.budget.period}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right font-mono tabular-nums">
+                        <input
+                          type="number"
+                          min="0"
+                          step="10"
+                          aria-label={`Limit for ${line.budget.category}`}
+                          className="w-24 text-right px-2 py-1 border border-[#EAE4F3] rounded-md bg-white text-xs font-mono"
+                          value={line.budget.limit}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            if (Number.isFinite(val) && val >= 0) {
+                              updateBudget(line.budget.id, { limit: val });
+                            }
+                          }}
+                        />
+                      </td>
+                      <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-[#29243A]">
+                        {fmt(line.actualAmount)}
+                      </td>
+                      <td
+                        className={`py-2.5 pr-3 text-right font-mono tabular-nums ${
+                          line.remaining < 0 && line.budget.type === 'expense'
+                            ? 'text-[#9E3B4F]'
+                            : 'text-[#29243A]'
+                        }`}
+                      >
+                        {fmt(line.remaining)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-[#29243A]">
+                        {line.utilizationPct.toFixed(1)}%
+                      </td>
+                      <td className={`py-2.5 pr-3 whitespace-nowrap ${statusCls}`}>{statusText}</td>
+                      <td className="py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => deleteBudget(line.budget.id)}
+                          aria-label={`Delete ${line.budget.category} budget`}
+                          className="p-1 text-[#81798F] hover:text-[#9E3B4F] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState
+            title="No budget categories created"
+            description="Use the form below to create income and expense categories with custom spending limits."
+          />
+        )}
+      </Panel>
+
+      {/* Create Budget Category & Recurring Transactions */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <Panel title="Add Budget Category" subtitle="Supports built-in or custom user-defined categories">
+          <form onSubmit={handleAddBudget} className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Type">
+                <select
+                  className={SELECT_CLS}
+                  value={bType}
+                  onChange={(e) => {
+                    const next = e.target.value as TransactionType;
+                    setBType(next);
+                    setBCategory(next === 'income' ? DEFAULT_CATEGORIES.income[0] : DEFAULT_CATEGORIES.expense[0]);
+                  }}
+                >
+                  <option value="expense">Expense Limit</option>
+                  <option value="income">Income Target</option>
+                </select>
+              </Field>
+              <Field label="Period">
+                <select
+                  className={SELECT_CLS}
+                  value={bPeriod}
+                  onChange={(e) => setBPeriod(e.target.value as BudgetPeriod)}
+                >
+                  <option value="monthly">Monthly</option>
