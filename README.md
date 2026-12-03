@@ -342,22 +342,22 @@ FinSim is an educational financial simulation and planning tool.
 
 Potential development milestones:
 
-- [ ] Complete financial dashboard
-- [ ] Expand budget management
-- [ ] Implement transaction tracking
-- [ ] Build net worth tracker
-- [ ] Complete compound interest calculator
-- [ ] Expand investment simulator
-- [ ] Implement portfolio simulator
-- [ ] Build Monte Carlo simulation engine
-- [ ] Complete loan and EMI calculator
-- [ ] Expand debt management tools
-- [ ] Implement retirement planning
-- [ ] Add savings goal tracking
-- [ ] Build financial scenario comparison
-- [ ] Expand inflation analysis
-- [ ] Improve financial reports and exports
-- [ ] Expand automated test coverage
+- [x] Complete financial dashboard
+- [x] Expand budget management
+- [x] Implement transaction tracking
+- [x] Build net worth tracker
+- [x] Complete compound interest calculator
+- [x] Expand investment simulator
+- [x] Implement portfolio simulator
+- [x] Build Monte Carlo simulation engine
+- [x] Complete loan and EMI calculator
+- [x] Expand debt management tools
+- [x] Implement retirement planning
+- [x] Add savings goal tracking
+- [x] Build financial scenario comparison
+- [x] Expand inflation analysis
+- [x] Improve financial reports and exports
+- [x] Expand automated test coverage
 
 Update this checklist as features are completed.
 
