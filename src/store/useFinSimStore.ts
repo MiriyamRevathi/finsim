@@ -381,3 +381,194 @@ export const useFinSimStore = create<FinSimStore>((set, get) => ({
       budgets: s.budgets.map((b) => (b.id === id ? { ...b, ...patch } : b)),
     }));
     scheduleAutosave(get);
+  },
+
+  deleteBudget: (id) => {
+    set((s) => ({ budgets: s.budgets.filter((b) => b.id !== id) }));
+    scheduleAutosave(get);
+  },
+
+  addAsset: (asset) => {
+    set((s) => ({ assets: [...s.assets, { id: generateId('ast'), ...asset }] }));
+    scheduleAutosave(get);
+  },
+
+  updateAsset: (id, patch) => {
+    set((s) => ({
+      assets: s.assets.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+    }));
+    scheduleAutosave(get);
+  },
+
+  deleteAsset: (id) => {
+    set((s) => ({ assets: s.assets.filter((a) => a.id !== id) }));
+    scheduleAutosave(get);
+  },
+
+  addLiability: (liab) => {
+    set((s) => ({ liabilities: [...s.liabilities, { id: generateId('lib'), ...liab }] }));
+    scheduleAutosave(get);
+  },
+
+  updateLiability: (id, patch) => {
+    set((s) => ({
+      liabilities: s.liabilities.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+    }));
+    scheduleAutosave(get);
+  },
+
+  deleteLiability: (id) => {
+    set((s) => ({ liabilities: s.liabilities.filter((l) => l.id !== id) }));
+    scheduleAutosave(get);
+  },
+
+  recordNetWorthSnapshot: (dateIso) => {
+    const s = get();
+    const summary = computeNetWorth(s.assets, s.liabilities);
+    const today = dateIso ?? new Date().toISOString().slice(0, 10);
+    const existingIdx = s.netWorthHistory.findIndex((h) => h.date === today);
+    const snap: NetWorthSnapshot = {
+      id: existingIdx >= 0 ? s.netWorthHistory[existingIdx].id : generateId('nwh'),
+      date: today,
+      totalAssets: summary.totalAssets,
+      totalLiabilities: summary.totalLiabilities,
+      netWorth: summary.netWorth,
+      isSample: false,
+    };
+    const nextHistory =
+      existingIdx >= 0
+        ? s.netWorthHistory.map((h, i) => (i === existingIdx ? snap : h))
+        : [...s.netWorthHistory, snap];
+    set({ netWorthHistory: nextHistory });
+    scheduleAutosave(get);
+  },
+
+  addSavingsGoal: (goal) => {
+    set((s) => ({ savingsGoals: [...s.savingsGoals, { id: generateId('goal'), ...goal }] }));
+    scheduleAutosave(get);
+  },
+
+  updateSavingsGoal: (id, patch) => {
+    set((s) => ({
+      savingsGoals: s.savingsGoals.map((g) => (g.id === id ? { ...g, ...patch } : g)),
+    }));
+    scheduleAutosave(get);
+  },
+
+  deleteSavingsGoal: (id) => {
+    set((s) => ({ savingsGoals: s.savingsGoals.filter((g) => g.id !== id) }));
+    scheduleAutosave(get);
+  },
+
+  saveLoanModel: (loan) => {
+    set((s) => {
+      if (loan.id && s.loans.some((l) => l.id === loan.id)) {
+        return {
+          loans: s.loans.map((l) => (l.id === loan.id ? { ...l, ...loan, id: l.id } : l)),
+        };
+      }
+      return {
+        loans: [...s.loans, { ...loan, id: generateId('loan') }],
+      };
+    });
+    scheduleAutosave(get);
+  },
+
+  deleteLoanModel: (id) => {
+    set((s) => ({ loans: s.loans.filter((l) => l.id !== id) }));
+    scheduleAutosave(get);
+  },
+
+  addDebt: (debt) => {
+    set((s) => ({ debts: [...s.debts, { id: generateId('debt'), ...debt }] }));
+    scheduleAutosave(get);
+  },
+
+  updateDebt: (id, patch) => {
+    set((s) => ({
+      debts: s.debts.map((d) => (d.id === id ? { ...d, ...patch } : d)),
+    }));
+    scheduleAutosave(get);
+  },
+
+  deleteDebt: (id) => {
+    set((s) => ({ debts: s.debts.filter((d) => d.id !== id) }));
+    scheduleAutosave(get);
+  },
+
+  upsertPortfolio: (portfolio) => {
+    set((s) => {
+      const exists = s.portfolios.some((p) => p.id === portfolio.id);
+      return {
+        portfolios: exists
+          ? s.portfolios.map((p) => (p.id === portfolio.id ? portfolio : p))
+          : [...s.portfolios, portfolio],
+      };
+    });
+    scheduleAutosave(get);
+  },
+
+  deletePortfolio: (id) => {
+    set((s) => ({ portfolios: s.portfolios.filter((p) => p.id !== id) }));
+    scheduleAutosave(get);
+  },
+
+  addScenario: (scenario) => {
+    set((s) => ({ scenarios: [...s.scenarios, { id: generateId('sc'), ...scenario }] }));
+    scheduleAutosave(get);
+  },
+
+  updateScenario: (id, patch) => {
+    set((s) => ({
+      scenarios: s.scenarios.map((sc) => (sc.id === id ? { ...sc, ...patch } : sc)),
+    }));
+    scheduleAutosave(get);
+  },
+
+  deleteScenario: (id) => {
+    set((s) => ({ scenarios: s.scenarios.filter((sc) => sc.id !== id) }));
+    scheduleAutosave(get);
+  },
+
+  updateInvestmentConfig: (patch) => {
+    set((s) => ({ investmentConfig: { ...s.investmentConfig, ...patch } }));
+    scheduleAutosave(get);
+  },
+
+  updateMonteCarloConfig: (patch) => {
+    set((s) => ({ monteCarloConfig: { ...s.monteCarloConfig, ...patch } }));
+    scheduleAutosave(get);
+  },
+
+  updateRetirementConfig: (patch) => {
+    set((s) => ({ retirementConfig: { ...s.retirementConfig, ...patch } }));
+    scheduleAutosave(get);
+  },
+
+  updatePreferences: (patch) => {
+    set((s) => ({ preferences: { ...s.preferences, ...patch } }));
+    scheduleAutosave(get);
+  },
+
+  addCustomCategory: (cat) => {
+    const cleaned = cat.trim();
+    if (!cleaned) return;
+    set((s) => ({
+      preferences: {
+        ...s.preferences,
+        customCategories: Array.from(new Set([...s.preferences.customCategories, cleaned])),
+      },
+    }));
+    scheduleAutosave(get);
+  },
+
+  saveQuizResult: (moduleId, score, total) => {
+    set((s) => ({
+      quizProgress: {
+        ...s.quizProgress,
+        [moduleId]: { moduleId, score, total, completedAt: new Date().toISOString() },
+      },
+    }));
+    scheduleAutosave(get);
+  },
+}));
