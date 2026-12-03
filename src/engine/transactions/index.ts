@@ -114,3 +114,122 @@ export function groupSpendingByCategory(transactions: Transaction[]): Array<{
       count: info.count,
     }))
     .sort((a, b) => b.total - a.total);
+}
+
+function escapeCsvCell(value: string): string {
+  if (/[",\n\r]/.test(value)) {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+  return value;
+}
+
+export function exportTransactionsToCsv(transactions: Transaction[]): string {
+  const header = ['date', 'type', 'category', 'amount', 'paymentMethod', 'tags', 'notes'];
+  const rows = transactions.map((tx) => [
+    tx.date,
+    tx.type,
+    escapeCsvCell(tx.category),
+    roundMoney(tx.amount).toFixed(2),
+    escapeCsvCell(tx.paymentMethod),
+    escapeCsvCell(tx.tags.join(';')),
+    escapeCsvCell(tx.notes),
+  ]);
+  return [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
+}
+
+function parseCsvLine(line: string): string[] {
+  const result: string[] = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        current += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      result.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+export interface CsvImportResult {
+  valid: Transaction[];
+  errors: Array<{ row: number; reason: string }>;
+}
+
+/**
+ * Parses CSV with headers: date,type,category,amount,paymentMethod,tags,notes
+ */
+export function parseTransactionsCsv(csvText: string): CsvImportResult {
+  const lines = csvText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  if (lines.length < 2) {
+    return { valid: [], errors: [{ row: 1, reason: 'CSV must include a header row and at least one data row.' }] };
+  }
+
+  const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase());
+  const idxDate = headers.indexOf('date');
+  const idxType = headers.indexOf('type');
+  const idxCategory = headers.indexOf('category');
+  const idxAmount = headers.indexOf('amount');
+  const idxMethod = headers.indexOf('paymentmethod');
+  const idxTags = headers.indexOf('tags');
+  const idxNotes = headers.indexOf('notes');
+
+  if (idxDate === -1 || idxType === -1 || idxCategory === -1 || idxAmount === -1) {
+    return {
+      valid: [],
+      errors: [{ row: 1, reason: 'Required headers missing. Expected: date, type, category, amount.' }],
+    };
+  }
+
+  const valid: Transaction[] = [];
+  const errors: Array<{ row: number; reason: string }> = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const cols = parseCsvLine(lines[i]);
+    const date = cols[idxDate] ?? '';
+    const rawType = (cols[idxType] ?? '').toLowerCase();
+    const category = cols[idxCategory] ?? '';
+    const amount = Number(cols[idxAmount]);
+    const paymentMethod = idxMethod >= 0 ? cols[idxMethod] || 'Bank Transfer' : 'Bank Transfer';
+    const tagsRaw = idxTags >= 0 ? cols[idxTags] || '' : '';
+    const notes = idxNotes >= 0 ? cols[idxNotes] || '' : '';
+
+    const candidate: Omit<Transaction, 'id'> = {
+      date,
+      type: rawType === 'income' ? 'income' : rawType === 'expense' ? 'expense' : ('' as TransactionType),
+      category,
+      amount: Number.isFinite(amount) ? roundMoney(amount) : NaN,
+      paymentMethod,
+      tags: tagsRaw ? tagsRaw.split(';').map((t) => t.trim()).filter(Boolean) : [],
+      notes,
+    };
+
+    const rowErrors = validateTransactionInput(candidate);
+    if (rowErrors.length > 0) {
+      errors.push({ row: i + 1, reason: rowErrors.join(' ') });
+    } else {
+      valid.push({ id: generateId('tx'), ...candidate });
+    }
+  }
+
+  return { valid, errors };
+}
