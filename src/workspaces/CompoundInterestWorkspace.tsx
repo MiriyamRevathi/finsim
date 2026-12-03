@@ -120,3 +120,122 @@ export function CompoundInterestWorkspace() {
             </Field>
             <Field label={`Monthly Contribution (${prefs.currencySymbol})`}>
               <input
+                type="number"
+                min="0"
+                step="50"
+                className={`${INPUT_CLS} font-mono`}
+                value={monthlyContribution}
+                onChange={(e) => setMonthlyContribution(Math.max(0, Number(e.target.value) || 0))}
+              />
+            </Field>
+            <Field label="Contribution Timing">
+              <SegmentedControl
+                value={timing}
+                onChange={setTiming}
+                options={[
+                  { value: 'end', label: 'End of Month' },
+                  { value: 'beginning', label: 'Start of Month' },
+                ]}
+              />
+            </Field>
+
+            <div className="pt-3 border-t border-[#EAE4F3] space-y-2 text-xs">
+              <p className="font-semibold text-[#29243A]">Mathematical Formulas</p>
+              <div className="font-mono text-[11px] bg-[#FAF8FF] border border-[#EAE4F3] rounded-lg p-3 space-y-1 text-[#564D68]">
+                <p>Simple: FV = P(1 + r·t)</p>
+                <p>Compound: FV = P(1 + r/n)^(n·t)</p>
+                <p>EAR = (1 + r/n)^n − 1</p>
+                <p>Annuity: C·[(1+i)^N − 1]/i</p>
+              </div>
+            </div>
+          </div>
+        </Panel>
+
+        <Panel
+          className="xl:col-span-8"
+          title="Compounding Frequency Curve Comparison"
+          subtitle="Direct mathematical divergence between simple interest and annual, monthly, and daily compounding"
+        >
+          <LineAreaChart
+            labels={dailyRes.yearlySchedule.map((p) => `Y${p.year}`)}
+            series={[
+              {
+                id: 'daily',
+                label: 'Daily Compounding (n=365)',
+                color: '#7C3AED',
+                values: dailyRes.yearlySchedule.map((p) => p.balance),
+                fillArea: true,
+              },
+              {
+                id: 'annual',
+                label: 'Annual Compounding (n=1)',
+                color: '#D946EF',
+                values: results[1].yearlySchedule.map((p) => p.balance),
+              },
+              {
+                id: 'simple',
+                label: 'Simple Interest',
+                color: '#F59E0B',
+                values: simpleRes.yearlySchedule.map((p) => p.balance),
+              },
+              {
+                id: 'principal',
+                label: 'Total Contributed',
+                color: '#10B981',
+                values: dailyRes.yearlySchedule.map((p) => p.totalContributions),
+                dashed: true,
+              },
+            ]}
+            formatY={(v) => fmt(v, true)}
+            formatTooltip={(v) => fmt(v)}
+          />
+        </Panel>
+      </div>
+
+      {/* Exact Formula Comparison Table */}
+      <Panel
+        title="Side-by-Side Frequency Breakdown"
+        subtitle="Calculated using Decimal.js arbitrary-precision arithmetic with half-up currency rounding"
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-[#EAE4F3] text-[11px] font-medium text-[#81798F]">
+                <th className="py-2.5 pr-4">Mode</th>
+                <th className="py-2.5 pr-4">Formula</th>
+                <th className="py-2.5 pr-4 text-right">Effective Annual Rate</th>
+                <th className="py-2.5 pr-4 text-right">Principal + Contribs</th>
+                <th className="py-2.5 pr-4 text-right">Total Interest</th>
+                <th className="py-2.5 text-right">Future Value</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EAE4F3] text-xs">
+              {results.map((r) => (
+                <tr key={r.mode} className="hover:bg-[#FAF8FF]">
+                  <td className="py-2.5 pr-4 font-medium text-[#29243A]">{MODE_LABELS[r.mode]}</td>
+                  <td className="py-2.5 pr-4 font-mono text-[11px] text-[#81798F]">{r.formulaLabel}</td>
+                  <td className="py-2.5 pr-4 text-right font-mono tabular-nums text-[#29243A]">
+                    {formatPercent(r.effectiveAnnualRatePct, 3)}
+                  </td>
+                  <td className="py-2.5 pr-4 text-right font-mono tabular-nums text-[#29243A]">
+                    {fmt(r.totalPrincipalAndContributions)}
+                  </td>
+                  <td className="py-2.5 pr-4 text-right font-mono tabular-nums text-[#2F6441]">
+                    {fmt(r.totalInterest)}
+                  </td>
+                  <td className="py-2.5 text-right font-mono tabular-nums font-semibold text-[#6D4CC3]">
+                    {fmt(r.futureValue)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+
+      <AssumptionNote>
+        {monthlyRes.assumptions} When compounding frequency differs from monthly contributions, FinSim converts the nominal rate into the exact equivalent monthly rate i_m = (1 + r/n)^(n/12) − 1.
+      </AssumptionNote>
+    </div>
+  );
+}
