@@ -124,3 +124,134 @@ async function putUserRecord(record: StoredUserRecord): Promise<void> {
   });
 }
 
+export async function hasAnyLocalAccount(): Promise<boolean> {
+  try {
+    const db = await openAuthDb();
+    return await new Promise<boolean>((resolve, reject) => {
+      const tx = db.transaction(USERS_STORE, 'readonly');
+      const store = tx.objectStore(USERS_STORE);
+      const req = store.count();
+      req.onsuccess = () => {
+        db.close();
+        resolve((req.result ?? 0) > 0);
+      };
+      req.onerror = () => {
+        db.close();
+        reject(req.error);
+      };
+    });
+  } catch {
+    return false;
+  }
+}
+
+export async function clearAllLocalAccounts(): Promise<void> {
+  const db = await openAuthDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(USERS_STORE, 'readwrite');
+    const store = tx.objectStore(USERS_STORE);
+    const req = store.clear();
+    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error);
+    };
+  });
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export interface AuthResult {
+  ok: boolean;
+  user?: AuthUser;
+  error?: string;
+}
+
+export async function registerLocalAccount(params: {
+  name: string;
+  email: string;
+  password: string;
+}): Promise<AuthResult> {
+  const name = params.name.trim();
+  const email = params.email.trim().toLowerCase();
+  const password = params.password;
+
+  if (name.length < 2 || name.length > 80) {
+    return { ok: false, error: 'Please enter your name (2 to 80 characters).' };
+  }
+  if (!EMAIL_RE.test(email)) {
+    return { ok: false, error: 'Please enter a valid email address.' };
+  }
+  if (password.length < 8) {
+    return { ok: false, error: 'Password must be at least 8 characters long.' };
+  }
+
+  const existing = await getUserByEmail(email);
+  if (existing) {
+    return { ok: false, error: 'An account with this email already exists on this browser. Please sign in instead.' };
+  }
+
+  const saltHex = generateSaltHex();
+  const passwordHashHex = await derivePasswordHash(password, saltHex);
+  const id =
+    typeof crypto.randomUUID === 'function'
+      ? `usr_${crypto.randomUUID().slice(0, 10)}`
+      : `usr_${Date.now().toString(36)}`;
+
+  const record: StoredUserRecord = {
+    id,
+    name,
+    email,
+    saltHex,
+    passwordHashHex,
+    createdAt: new Date().toISOString(),
+  };
+
+  await putUserRecord(record);
+
+  return {
+    ok: true,
+    user: {
+      id: record.id,
+      name: record.name,
+      email: record.email,
+      createdAt: record.createdAt,
+    },
+  };
+}
+
+export async function loginLocalAccount(params: {
+  email: string;
+  password: string;
+}): Promise<AuthResult> {
+  const email = params.email.trim().toLowerCase();
+  const password = params.password;
+
+  if (!EMAIL_RE.test(email) || !password) {
+    return { ok: false, error: 'Please enter both your email address and password.' };
+  }
+
+  const record = await getUserByEmail(email);
+  if (!record) {
+    return { ok: false, error: 'Invalid email or password. If you are new, create a local account first.' };
+  }
+
+  const candidateHash = await derivePasswordHash(password, record.saltHex);
+  if (!timingSafeEqualHex(candidateHash, record.passwordHashHex)) {
+    return { ok: false, error: 'Invalid email or password.' };
+  }
+
+  return {
+    ok: true,
+    user: {
+      id: record.id,
+      name: record.name,
+      email: record.email,
+      createdAt: record.createdAt,
+    },
+  };
+}
