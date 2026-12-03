@@ -189,3 +189,195 @@ export const useFinSimStore = create<FinSimStore>((set, get) => ({
   debts: initialSample.debts,
   portfolios: initialSample.portfolios,
   scenarios: initialSample.scenarios,
+  investmentConfig: initialSample.investmentConfig,
+  monteCarloConfig: initialSample.monteCarloConfig,
+  retirementConfig: initialSample.retirementConfig,
+  preferences: initialSample.preferences,
+  quizProgress: initialSample.quizProgress,
+
+  setCurrentUser: (user) => set({ currentUser: user }),
+  signOut: () => set({ currentUser: null, activeWorkspace: 'dashboard', quickTransactionOpen: false }),
+  setActiveWorkspace: (ws) => set({ activeWorkspace: ws }),
+  setQuickTransactionOpen: (open) => set({ quickTransactionOpen: open }),
+  _setLastSavedAt: (iso) => set({ lastSavedAt: iso }),
+
+  hydrate: async () => {
+    const stored = await loadSnapshotFromDb();
+    if (stored) {
+      set({
+        hydrated: true,
+        transactions: stored.transactions,
+        recurring: stored.recurring,
+        budgets: stored.budgets,
+        assets: stored.assets,
+        liabilities: stored.liabilities,
+        netWorthHistory: stored.netWorthHistory,
+        savingsGoals: stored.savingsGoals,
+        loans: stored.loans,
+        debts: stored.debts,
+        portfolios: stored.portfolios,
+        scenarios: stored.scenarios,
+        investmentConfig: stored.investmentConfig,
+        monteCarloConfig: stored.monteCarloConfig,
+        retirementConfig: stored.retirementConfig,
+        preferences: stored.preferences,
+        quizProgress: stored.quizProgress,
+        lastSavedAt: stored.exportedAt,
+      });
+    } else {
+      const sample = createSampleSnapshot();
+      await saveSnapshotToDb(sample);
+      set({ hydrated: true, lastSavedAt: new Date().toISOString() });
+    }
+  },
+
+  exportSnapshot: () => extractSnapshot(get()),
+
+  importSnapshot: async (raw) => {
+    const res = validateAndMigrateSnapshot(raw);
+    if (!res.ok || !res.data) return res;
+    const d = res.data;
+    set({
+      transactions: d.transactions,
+      recurring: d.recurring,
+      budgets: d.budgets,
+      assets: d.assets,
+      liabilities: d.liabilities,
+      netWorthHistory: d.netWorthHistory,
+      savingsGoals: d.savingsGoals,
+      loans: d.loans,
+      debts: d.debts,
+      portfolios: d.portfolios,
+      scenarios: d.scenarios,
+      investmentConfig: d.investmentConfig,
+      monteCarloConfig: d.monteCarloConfig,
+      retirementConfig: d.retirementConfig,
+      preferences: d.preferences,
+      quizProgress: d.quizProgress,
+    });
+    await saveSnapshotToDb(d);
+    set({ lastSavedAt: new Date().toISOString() });
+    return res;
+  },
+
+  loadSampleDataset: async () => {
+    const sample = createSampleSnapshot();
+    set({
+      transactions: sample.transactions,
+      recurring: sample.recurring,
+      budgets: sample.budgets,
+      assets: sample.assets,
+      liabilities: sample.liabilities,
+      netWorthHistory: sample.netWorthHistory,
+      savingsGoals: sample.savingsGoals,
+      loans: sample.loans,
+      debts: sample.debts,
+      portfolios: sample.portfolios,
+      scenarios: sample.scenarios,
+      investmentConfig: sample.investmentConfig,
+      monteCarloConfig: sample.monteCarloConfig,
+      retirementConfig: sample.retirementConfig,
+      preferences: { ...get().preferences, isSampleDataActive: true },
+      quizProgress: sample.quizProgress,
+    });
+    await saveSnapshotToDb(extractSnapshot(get()));
+    set({ lastSavedAt: new Date().toISOString() });
+  },
+
+  resetToBlankWorkspace: async () => {
+    await clearSnapshotDb();
+    const blank = createBlankSnapshot();
+    set({
+      transactions: blank.transactions,
+      recurring: blank.recurring,
+      budgets: blank.budgets,
+      assets: blank.assets,
+      liabilities: blank.liabilities,
+      netWorthHistory: blank.netWorthHistory,
+      savingsGoals: blank.savingsGoals,
+      loans: blank.loans,
+      debts: blank.debts,
+      portfolios: blank.portfolios,
+      scenarios: blank.scenarios,
+      investmentConfig: blank.investmentConfig,
+      monteCarloConfig: blank.monteCarloConfig,
+      retirementConfig: blank.retirementConfig,
+      preferences: { ...get().preferences, isSampleDataActive: false },
+      quizProgress: blank.quizProgress,
+    });
+    await saveSnapshotToDb(extractSnapshot(get()));
+    set({ lastSavedAt: new Date().toISOString() });
+  },
+
+  addTransaction: (tx) => {
+    const item: Transaction = { id: generateId('tx'), ...tx, amount: roundMoney(Math.abs(tx.amount)) };
+    set((s) => ({ transactions: [item, ...s.transactions] }));
+    scheduleAutosave(get);
+  },
+
+  addTransactionsBulk: (txs) => {
+    set((s) => ({ transactions: [...txs, ...s.transactions] }));
+    scheduleAutosave(get);
+  },
+
+  updateTransaction: (id, patch) => {
+    set((s) => ({
+      transactions: s.transactions.map((tx) =>
+        tx.id === id
+          ? { ...tx, ...patch, amount: patch.amount !== undefined ? roundMoney(Math.abs(patch.amount)) : tx.amount }
+          : tx
+      ),
+    }));
+    scheduleAutosave(get);
+  },
+
+  deleteTransaction: (id) => {
+    set((s) => ({ transactions: s.transactions.filter((tx) => tx.id !== id) }));
+    scheduleAutosave(get);
+  },
+
+  addRecurring: (item) => {
+    set((s) => ({ recurring: [...s.recurring, { id: generateId('rec'), ...item }] }));
+    scheduleAutosave(get);
+  },
+
+  toggleRecurring: (id) => {
+    set((s) => ({
+      recurring: s.recurring.map((r) => (r.id === id ? { ...r, active: !r.active } : r)),
+    }));
+    scheduleAutosave(get);
+  },
+
+  deleteRecurring: (id) => {
+    set((s) => ({ recurring: s.recurring.filter((r) => r.id !== id) }));
+    scheduleAutosave(get);
+  },
+
+  logRecurringAsTransaction: (id) => {
+    const item = get().recurring.find((r) => r.id === id);
+    if (!item) return;
+    const tx: Transaction = {
+      id: generateId('tx'),
+      date: item.nextDueDate,
+      type: item.type,
+      category: item.category,
+      amount: roundMoney(item.amount),
+      paymentMethod: item.paymentMethod,
+      notes: `${item.name} (logged from recurring)`,
+      tags: ['recurring'],
+      isRecurring: true,
+    };
+    set((s) => ({ transactions: [tx, ...s.transactions] }));
+    scheduleAutosave(get);
+  },
+
+  addBudget: (budget) => {
+    set((s) => ({ budgets: [...s.budgets, { id: generateId('bud'), ...budget }] }));
+    scheduleAutosave(get);
+  },
+
+  updateBudget: (id, patch) => {
+    set((s) => ({
+      budgets: s.budgets.map((b) => (b.id === id ? { ...b, ...patch } : b)),
+    }));
+    scheduleAutosave(get);
