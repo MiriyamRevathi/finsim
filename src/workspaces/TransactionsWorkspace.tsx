@@ -240,3 +240,233 @@ export function TransactionsWorkspace() {
               type="text"
               className={`${INPUT_CLS} pl-8 text-xs`}
               placeholder="Search notes, tags, category..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <select
+            aria-label="Filter by type"
+            className={`${SELECT_CLS} text-xs`}
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value as 'all' | TransactionType)}
+          >
+            <option value="all">All Types</option>
+            <option value="income">Income Only</option>
+            <option value="expense">Expenses Only</option>
+          </select>
+          <select
+            aria-label="Filter by category"
+            className={`${SELECT_CLS} text-xs`}
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+          >
+            <option value="all">All Categories</option>
+            {uniqueCategories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter by payment method"
+            className={`${SELECT_CLS} text-xs`}
+            value={methodFilter}
+            onChange={(e) => setMethodFilter(e.target.value)}
+          >
+            <option value="all">All Payment Methods</option>
+            {uniqueMethods.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter by month"
+            className={`${SELECT_CLS} text-xs font-mono`}
+            value={monthFilter}
+            onChange={(e) => setMonthFilter(e.target.value)}
+          >
+            <option value="all">All Months</option>
+            {uniqueMonths.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Ledger Table */}
+        {filtered.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#EAE4F3] text-[11px] font-medium text-[#81798F]">
+                  <th className="py-2.5 pr-3">Date</th>
+                  <th className="py-2.5 pr-3">Type</th>
+                  <th className="py-2.5 pr-3">Category</th>
+                  <th className="py-2.5 pr-3">Notes & Tags</th>
+                  <th className="py-2.5 pr-3">Payment Method</th>
+                  <th className="py-2.5 pr-3 text-right">Amount</th>
+                  <th className="py-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EAE4F3] text-xs">
+                {filtered.map((tx) => (
+                  <tr key={tx.id} className="hover:bg-[#FAF8FF]">
+                    <td className="py-2.5 pr-3 font-mono tabular-nums text-[#81798F] whitespace-nowrap">
+                      {formatDate(tx.date, prefs.dateFormat)}
+                    </td>
+                    <td className="py-2.5 pr-3 capitalize whitespace-nowrap">
+                      <span className={tx.type === 'income' ? 'text-[#2F6441] font-medium' : 'text-[#81798F]'}>
+                        {tx.type}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-3 font-medium text-[#29243A] whitespace-nowrap">{tx.category}</td>
+                    <td className="py-2.5 pr-3 text-[#564D68]">
+                      <span>{tx.notes || '—'}</span>
+                      {tx.tags.length > 0 && (
+                        <span className="text-[#81798F] ml-2">· {tx.tags.join(' / ')}</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-3 text-[#81798F] whitespace-nowrap">{tx.paymentMethod}</td>
+                    <td
+                      className={`py-2.5 pr-3 text-right font-mono tabular-nums font-medium whitespace-nowrap ${
+                        tx.type === 'income' ? 'text-[#2F6441]' : 'text-[#29243A]'
+                      }`}
+                    >
+                      {tx.type === 'income' ? '+' : '−'}
+                      {fmt(tx.amount)}
+                    </td>
+                    <td className="py-2.5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(tx)}
+                        aria-label="Edit transaction"
+                        className="p-1 text-[#81798F] hover:text-[#6D4CC3] cursor-pointer mr-1"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteTransaction(tx.id)}
+                        aria-label="Delete transaction"
+                        className="p-1 text-[#81798F] hover:text-[#9E3B4F] cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState
+            title="No matching transactions"
+            description="Adjust your filters or add a new income/expense entry. CSV imports accept columns: date, type, category, amount, paymentMethod, tags, notes."
+            actionLabel="Add Transaction"
+            onAction={openAddModal}
+          />
+        )}
+      </Panel>
+
+      {/* Add / Edit Transaction Modal */}
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingTx ? 'Edit Transaction' : 'New Transaction'}
+      >
+        <form onSubmit={handleFormSubmit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Type">
+              <select
+                className={SELECT_CLS}
+                value={formType}
+                onChange={(e) => {
+                  const next = e.target.value as TransactionType;
+                  setFormType(next);
+                  setFormCategory(next === 'income' ? DEFAULT_CATEGORIES.income[0] : DEFAULT_CATEGORIES.expense[0]);
+                }}
+              >
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+              </select>
+            </Field>
+            <Field label="Date">
+              <input
+                type="date"
+                className={`${INPUT_CLS} font-mono`}
+                value={formDate}
+                onChange={(e) => setFormDate(e.target.value)}
+                required
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Category">
+              <select
+                className={SELECT_CLS}
+                value={formCategory}
+                onChange={(e) => setFormCategory(e.target.value)}
+              >
+                {uniqueCategories.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={`Amount (${prefs.currencySymbol})`}>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                className={`${INPUT_CLS} font-mono tabular-nums`}
+                value={formAmount}
+                onChange={(e) => setFormAmount(e.target.value)}
+                required
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Payment Method">
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={formMethod}
+                onChange={(e) => setFormMethod(e.target.value)}
+              />
+            </Field>
+            <Field label="Tags (comma-separated)">
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={formTags}
+                onChange={(e) => setFormTags(e.target.value)}
+                placeholder="fixed, travel"
+              />
+            </Field>
+          </div>
+
+          <Field label="Notes">
+            <input
+              type="text"
+              className={INPUT_CLS}
+              value={formNotes}
+              onChange={(e) => setFormNotes(e.target.value)}
+            />
+          </Field>
+
+          {formError && <p className="text-xs text-[#9E3B4F]">{formError}</p>}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <SecondaryButton onClick={() => setModalOpen(false)}>Cancel</SecondaryButton>
+            <PrimaryButton type="submit">{editingTx ? 'Save Changes' : 'Add Transaction'}</PrimaryButton>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
